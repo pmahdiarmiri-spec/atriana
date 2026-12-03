@@ -1,0 +1,117 @@
+<?php
+
+namespace App\Services\PrmVerification;
+
+use App\Enums\PrmVerification\PrmVerificationScope;
+use App\Enums\PrmVerification\PrmVerificationStatus;
+use App\Models\PrmVerification\PrmUserVerification;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+
+class PrmVerificationService
+{
+    public function getOverview(User $user): array
+    {
+        $verifications = $user->verifications()->get()->keyBy(fn (PrmUserVerification $item) => $item->scope->value);
+
+        $personal = $verifications->get(PrmVerificationScope::PERSONAL->value);
+        $corporate = $verifications->get(PrmVerificationScope::CORPORATE->value);
+        $organizational = $verifications->get(PrmVerificationScope::ORGANIZATIONAL->value);
+
+        $personalStatus = $personal?->status ?? PrmVerificationStatus::UNVERIFIED;
+
+        return [
+            'overall_status' => $personalStatus->value,
+            'is_vip' => $personalStatus === PrmVerificationStatus::VIP_VERIFIED,
+            'scopes' => [
+                'personal' => [
+                    'scope' => PrmVerificationScope::PERSONAL->value,
+                    'status' => $personalStatus->value,
+                    'is_vip' => $personalStatus === PrmVerificationStatus::VIP_VERIFIED,
+                    'first_name' => $personal?->first_name ?? $user->first_name,
+                    'last_name' => $personal?->last_name ?? $user->last_name,
+                    'national_code' => $personal?->national_code,
+                    'business_role' => $personal?->business_role?->value,
+                    'birth_date' => $personal?->birth_date,
+                    'postal_code' => $personal?->postal_code,
+                    'address' => $personal?->address,
+                    'has_national_card_front' => filled($personal?->national_card_front_path),
+                    'national_card_front_url' => $personal?->national_card_front_path
+                        ? Storage::disk('public')->url($personal->national_card_front_path)
+                        : null,
+                    'rejection_reason' => $personal?->rejection_reason,
+                    'submitted_at' => $personal?->submitted_at?->toIso8601String(),
+                    'reviewed_at' => $personal?->reviewed_at?->toIso8601String(),
+                ],
+                'corporate' => [
+                    'scope' => PrmVerificationScope::CORPORATE->value,
+                    'status' => ($corporate?->status ?? PrmVerificationStatus::UNVERIFIED)->value,
+                    'is_available' => false,
+                ],
+                'organizational' => [
+                    'scope' => PrmVerificationScope::ORGANIZATIONAL->value,
+                    'status' => ($organizational?->status ?? PrmVerificationStatus::UNVERIFIED)->value,
+                    'is_available' => false,
+                ],
+            ],
+        ];
+    }
+
+    public function submitPersonal(User $user, array $data, ?UploadedFile $nationalCardFront = null): PrmUserVerification
+    {
+        return DB::transaction(function () use ($user, $data, $nationalCardFront) {
+            $verification = PrmUserVerification::query()->firstOrNew([
+                'user_id' => $user->id,
+                'scope' => PrmVerificationScope::PERSONAL->value,
+            ]);
+
+            $cardPath = $verification->national_card_front_path;
+
+            if ($nationalCardFront !== null) {
+                if (filled($cardPath) && Storage::disk('public')->exists($cardPath)) {
+                    Storage::disk('public')->delete($cardPath);
+                }
+
+                $cardPath = $nationalCardFront->store('prm-verifications/national-cards', 'public');
+            }
+
+            if (blank($cardPath)) {
+                abort(422, 'آپلود تصویر روی کارت ملی الزامی است.');
+            }
+
+            $verification->fill([
+                'status' => PrmVerificationStatus::PENDING,
+                'business_role' => $data['business_role'],
+                'first_name' => $data['first_name'],
+                'last_name' => $data['last_name'],
+                'national_code' => $data['national_code'],
+                'birth_date' => $data['birth_date'],
+                'postal_code' => $data['postal_code'] ?? null,
+                'address' => $data['address'] ?? null,
+                'national_card_front_path' => $cardPath,
+                'rejection_reason' => null,
+                'submitted_at' => now(),
+            ]);
+
+            $verification->save();
+
+            $userUpdates = [];
+            if (blank($user->first_name)) {
+                $userUpdates['first_name'] = $data['first_name'];
+            }
+            if (blank($user->last_name)) {
+                $userUpdates['last_name'] = $data['last_name'];
+            }
+            if (blank($user->name)) {
+                $userUpdates['name'] = trim($data['first_name'] . ' ' . $data['last_name']);
+            }
+            if (!empty($userUpdates)) {
+                $user->update($userUpdates);
+            }
+
+            return $verification->fresh();
+        });
+    }
+}

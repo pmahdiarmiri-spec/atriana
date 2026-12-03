@@ -16,7 +16,10 @@ import { PrmDashboardCompanyView } from "@/components/prm-dashboard/prm-dashboar
 import { PrmAdvertisementsView } from "@/components/prm-dashboard/prm-advertisements/prm-advertisements-view/prm-advertisements-view";
 import { PrmChatView } from "@/components/prm-dashboard/prm-chat/prm-chat-view";
 import { PrmMeetingsView } from "@/components/prm-dashboard/prm-meetings/prm-meetings-view";
+import { PrmVerificationView } from "@/components/prm-dashboard/prm-verification/prm-verification-view";
 import { PrmUserProfileData } from "@/lib/prm-settings/prm-settings-api";
+import { prmGetVerificationStatus } from "@/lib/prm-verification/prm-verification-api";
+import { PrmVerificationStatus } from "@/types/prm-verification";
 import {
     prmClearAuthSession,
     prmGetAuthSession,
@@ -31,7 +34,9 @@ export function PrmDashboardPage(): ReactNode {
     const [prmUser, setPrmUser] = useState<PrmUserProfileData | null>(null);
     const [prmToken, setPrmToken] = useState<string>("");
     const [prmActiveMenu, setPrmActiveMenu] =
-        useState<PrmDashboardMenu>("dashboard");
+        useState<PrmDashboardMenu | "verification">("dashboard");
+    const [prmVerificationStatus, setPrmVerificationStatus] =
+        useState<PrmVerificationStatus>("unverified");
     const [prmIsLoading, setPrmIsLoading] = useState<boolean>(true);
     const [prmLoggingOut, setPrmLoggingOut] = useState<boolean>(false);
 
@@ -56,9 +61,18 @@ export function PrmDashboardPage(): ReactNode {
         setPrmToken(prmSession.token);
         setPrmUser(prmSession.user);
 
+        prmGetVerificationStatus(prmSession.token)
+            .then((overview) => {
+                setPrmVerificationStatus(overview.overall_status);
+            })
+            .catch(() => {
+            });
+
         const menuParam = searchParams.get("menu");
         if (menuParam === "messages") {
             setPrmActiveMenu("messages" as PrmDashboardMenu);
+        } else if (menuParam === "verification") {
+            setPrmActiveMenu("verification");
         }
 
         setPrmIsLoading(false);
@@ -89,6 +103,11 @@ export function PrmDashboardPage(): ReactNode {
     ): void => {
         if (id === "settings") {
             setPrmActiveMenu("settings");
+            return;
+        }
+
+        if (id === "verification") {
+            setPrmActiveMenu("verification");
             return;
         }
 
@@ -172,7 +191,7 @@ export function PrmDashboardPage(): ReactNode {
         <div className="prm-dashboard-layout">
             <PrmDashboardSidebar
                 user={prmUser}
-                activeMenu={prmActiveMenu}
+                activeMenu={prmActiveMenu as PrmDashboardMenu}
                 onMenuSelect={setPrmActiveMenu}
                 onItemClick={prmHandleOpenModal}
                 onLogout={prmHandleLogout}
@@ -186,12 +205,25 @@ export function PrmDashboardPage(): ReactNode {
                     <div className="prm-dashboard-main-view">
                         <PrmDashboardStats
                             onStatClick={prmHandleStatClick}
+                            verificationStatus={prmVerificationStatus}
+                            onVerificationClick={() => setPrmActiveMenu("verification")}
                         />
 
                         <PrmDashboardQuickAccess
                             onItemClick={prmHandleQuickAccessClick}
                         />
                     </div>
+                )}
+
+                {prmActiveMenu === "verification" && (
+                    <PrmVerificationView
+                        token={prmToken}
+                        initialFirstName={prmUser?.first_name}
+                        initialLastName={prmUser?.last_name}
+                        onVerificationUpdated={(overview) =>
+                            setPrmVerificationStatus(overview.overall_status)
+                        }
+                    />
                 )}
 
                 {prmActiveMenu === "tariffs" && (

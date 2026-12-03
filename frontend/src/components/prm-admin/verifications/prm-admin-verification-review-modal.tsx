@@ -1,0 +1,217 @@
+"use client";
+
+import React, { useState } from "react";
+import { X, ShieldCheck, Crown, XCircle } from "lucide-react";
+import {
+    PrmAdminReviewDecision,
+    PrmAdminVerificationItem,
+} from "@/types/prm-admin/prm-admin-verification";
+import { prmAdminReviewVerification } from "@/lib/prm-admin/prm-admin-api";
+
+interface PrmAdminVerificationReviewModalProps {
+    token: string;
+    item: PrmAdminVerificationItem;
+    onClose: () => void;
+    onReviewed: (updated: PrmAdminVerificationItem) => void;
+}
+
+const prmRoleLabels: Record<string, string> = {
+    broker: "دلال",
+    intermediary: "واسطه تجاری",
+    exporter: "صادرکننده",
+    importer: "واردکننده",
+    merchant: "بازرگان",
+    customs_clearance: "ترخیص‌کار گمرکی",
+    manufacturer: "تولیدکننده",
+    sales_agent: "نماینده فروش",
+    logistics_agent: "کارگزار حمل‌ونقل بین‌الملل",
+};
+
+export const PrmAdminVerificationReviewModal: React.FC<
+    PrmAdminVerificationReviewModalProps
+> = ({ token, item, onClose, onReviewed }) => {
+    const [rejectionReason, setRejectionReason] = useState<string>(
+        item.rejection_reason ?? "",
+    );
+    const [adminNotes, setAdminNotes] = useState<string>(
+        item.admin_notes ?? "",
+    );
+    const [submitting, setSubmitting] = useState<boolean>(false);
+    const [error, setError] = useState<string>("");
+
+    const handleDecision = async (
+        decision: PrmAdminReviewDecision,
+    ): Promise<void> => {
+        setError("");
+
+        if (decision === "rejected" && !rejectionReason.trim()) {
+            setError("لطفاً دلیل رد درخواست را وارد کنید.");
+            return;
+        }
+
+        setSubmitting(true);
+
+        try {
+            const response = await prmAdminReviewVerification(token, item.id, {
+                status: decision,
+                rejection_reason:
+                    decision === "rejected" ? rejectionReason.trim() : undefined,
+                admin_notes: adminNotes.trim() || undefined,
+            });
+            onReviewed(response.verification);
+            onClose();
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "خطا در ثبت وضعیت بررسی",
+            );
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+            <div className="w-full max-w-2xl rounded-2xl bg-slate-900/95 border border-white/15 shadow-2xl overflow-hidden">
+                <div className="flex items-center justify-between px-6 py-4 border-b border-white/10">
+                    <h3 className="text-sm font-bold text-slate-100">
+                        بررسی احراز هویت شخصی: {item.first_name} {item.last_name}
+                    </h3>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"
+                    >
+                        <X className="w-4 h-4" />
+                    </button>
+                </div>
+
+                <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
+                    {error && (
+                        <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-red-300">
+                            {error}
+                        </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-3 bg-white/[0.03] p-4 rounded-xl border border-white/10">
+                        <div>
+                            <span className="text-slate-400">نام و نام خانوادگی: </span>
+                            <span className="text-slate-100 font-semibold">
+                                {item.first_name} {item.last_name}
+                            </span>
+                        </div>
+                        <div>
+                            <span className="text-slate-400">کد ملی: </span>
+                            <span className="text-slate-100 font-mono">
+                                {item.national_code}
+                            </span>
+                        </div>
+                        <div>
+                            <span className="text-slate-400">نقش تجاری: </span>
+                            <span className="text-amber-300 font-semibold">
+                                {item.business_role
+                                    ? prmRoleLabels[item.business_role] ?? item.business_role
+                                    : "-"}
+                            </span>
+                        </div>
+                        <div>
+                            <span className="text-slate-400">تاریخ تولد: </span>
+                            <span className="text-slate-100">{item.birth_date ?? "-"}</span>
+                        </div>
+                        <div>
+                            <span className="text-slate-400">موبایل کاربر: </span>
+                            <span className="text-slate-100 font-mono">
+                                {item.user?.mobile ?? "-"}
+                            </span>
+                        </div>
+                        <div>
+                            <span className="text-slate-400">کد پستی: </span>
+                            <span className="text-slate-100 font-mono">
+                                {item.postal_code ?? "-"}
+                            </span>
+                        </div>
+                        {item.address && (
+                            <div className="col-span-2">
+                                <span className="text-slate-400">آدرس: </span>
+                                <span className="text-slate-200">{item.address}</span>
+                            </div>
+                        )}
+                    </div>
+
+                    {item.national_card_front_url && (
+                        <div className="space-y-2">
+                            <span className="text-slate-400 block">تصویر روی کارت ملی:</span>
+                            <a
+                                href={item.national_card_front_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="block rounded-xl overflow-hidden border border-white/10 bg-slate-950"
+                            >
+                                <img
+                                    src={item.national_card_front_url}
+                                    alt="روی کارت ملی"
+                                    className="max-h-64 w-full object-contain"
+                                />
+                            </a>
+                        </div>
+                    )}
+
+                    <div className="space-y-2">
+                        <label className="text-slate-300 block">یادداشت داخلی ادمین (اختیاری)</label>
+                        <textarea
+                            rows={2}
+                            value={adminNotes}
+                            onChange={(e) => setAdminNotes(e.target.value)}
+                            className="w-full rounded-xl bg-slate-950/70 border border-white/10 p-3 text-slate-100 outline-none focus:border-amber-500/50"
+                            placeholder="توضیحات داخلی برای تیم مدیریت..."
+                        />
+                    </div>
+
+                    <div className="space-y-2">
+                        <label className="text-slate-300 block">دلیل رد درخواست (فقط در صورت رد)</label>
+                        <textarea
+                            rows={2}
+                            value={rejectionReason}
+                            onChange={(e) => setRejectionReason(e.target.value)}
+                            className="w-full rounded-xl bg-slate-950/70 border border-white/10 p-3 text-slate-100 outline-none focus:border-red-500/50"
+                            placeholder="مثلاً تصویر کارت ملی ناخوانا است..."
+                        />
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-2.5 px-6 py-4 border-t border-white/10 bg-slate-950/50">
+                    <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => handleDecision("rejected")}
+                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-red-500/15 text-red-300 border border-red-500/30 hover:bg-red-500/25 disabled:opacity-50"
+                    >
+                        <XCircle className="w-4 h-4" />
+                        <span>رد درخواست</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => handleDecision("basic_verified")}
+                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 disabled:opacity-50"
+                    >
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>تایید پایه</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => handleDecision("vip_verified")}
+                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-lg shadow-amber-500/20 hover:opacity-95 disabled:opacity-50"
+                    >
+                        <Crown className="w-4 h-4" />
+                        <span>تایید مستقیم VIP</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};

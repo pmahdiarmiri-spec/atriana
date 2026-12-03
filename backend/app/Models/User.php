@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\PrmAdmin\PrmUserRole;
 use App\Enums\PrmAuth\PrmTradeRole;
+use App\Enums\PrmVerification\PrmVerificationScope;
+use App\Models\PrmVerification\PrmUserVerification;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -127,5 +129,16 @@ class User extends Authenticatable
     public function advertisements(): HasMany
     {
         return $this->hasMany(PrmAdvertisement::class);
+    }
+
+    public function verifications(): HasMany
+    {
+        return $this->hasMany(PrmUserVerification::class);
+    }
+
+    public function personalVerification(): HasOne
+    {
+        return $this->hasOne(PrmUserVerification::class)
+            ->where('scope', PrmVerificationScope::PERSONAL->value);
     }
 }

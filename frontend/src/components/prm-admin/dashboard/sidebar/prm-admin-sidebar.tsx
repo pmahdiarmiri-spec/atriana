@@ -15,6 +15,7 @@ import {
     MessageSquare,
     Headphones,
     ShieldQuestion,
+    ShieldCheck,
 } from 'lucide-react';
 import { PrmRole } from '@/types/prm-admin';
 
@@ -60,31 +61,37 @@ export const PrmAdminSidebar: React.FC<PrmAdminSidebarProps> = ({
             roles: ['super_admin', 'admin'],
         },
         {
+            title: locale === 'fa' ? 'احراز هویت کاربران' : 'Verifications',
+            href: `/${locale}/admin/verifications`,
+            icon: ShieldCheck,
+            roles: ['super_admin', 'admin'],
+        },
+        {
             title: locale === 'fa' ? 'میز پشتیبانی (ادمین)' : 'Support Desk',
             href: `/${locale}/admin/tickets`,
             icon: Headphones,
             roles: ['admin', 'super_admin'],
         },
         {
-            title: locale === 'fa' ? 'پایش کل تیکت‌ها' : 'Master Tickets Hub',
+            title: locale === 'fa' ? 'پایش کل تیکتها' : 'Master Tickets Hub',
             href: `/${locale}/admin/super-tickets`,
             icon: ShieldQuestion,
             roles: ['super_admin'],
         },
         {
-            title: locale === 'fa' ? 'مدیریت آگهی‌ها' : 'Ads Management',
+            title: locale === 'fa' ? 'مدیریت آگهیها' : 'Ads Management',
             href: `/${locale}/admin/ads`,
             icon: Megaphone,
             permission: 'ads.manage',
         },
         {
-            title: locale === 'fa' ? 'گفتگوهای آگهی‌ها' : 'Advertisement Chats',
+            title: locale === 'fa' ? 'گفتگوهای آگهیها' : 'Advertisement Chats',
             href: `/${locale}/admin/ads/chats`,
             icon: MessageSquare,
             permission: 'ads.manage',
         },
         {
-            title: locale === 'fa' ? 'مدیریت شرکت‌ها' : 'Companies',
+            title: locale === 'fa' ? 'مدیریت شرکتها' : 'Companies',
             href: `/${locale}/admin/companies`,
             icon: Building2,
             permission: 'companies.manage',
@@ -109,7 +116,7 @@ export const PrmAdminSidebar: React.FC<PrmAdminSidebarProps> = ({
             roles: ['super_admin'],
         },
         {
-            title: locale === 'fa' ? 'لاگ‌های امنیتی' : 'Security Logs',
+            title: locale === 'fa' ? 'لاگهای امنیتی' : 'Security Logs',
             href: `/${locale}/admin/audit-logs`,
             icon: ShieldAlert,
             roles: ['super_admin'],
@@ -228,5 +235,5 @@ export const PrmAdminSidebar: React.FC<PrmAdminSidebarProps> = ({
         </aside>
     );
 };
- 
+
 export default PrmAdminSidebar;

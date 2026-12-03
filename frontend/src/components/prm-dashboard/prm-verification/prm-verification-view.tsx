@@ -1,0 +1,424 @@
+"use client";
+
+import { ChangeEvent, FormEvent, useEffect, useState } from "react";
+import {
+    PrmPersonalBusinessRole,
+    PrmVerificationOverview,
+    PrmVerificationScope,
+} from "@/types/prm-verification";
+import {
+    prmGetVerificationStatus,
+    prmSubmitPersonalVerification,
+} from "@/lib/prm-verification/prm-verification-api";
+import { PrmVerificationBadge } from "./prm-verification-badge";
+import "@/styles/dashboard/prm-verification.css";
+
+interface PrmVerificationViewProps {
+    token: string;
+    initialFirstName?: string | null;
+    initialLastName?: string | null;
+    onVerificationUpdated?: (overview: PrmVerificationOverview) => void;
+}
+
+const prmBusinessRoleOptions: Array<{
+    value: PrmPersonalBusinessRole;
+    label: string;
+}> = [
+    { value: "broker", label: "دلال" },
+    { value: "intermediary", label: "واسطه تجاری" },
+    { value: "exporter", label: "صادرکننده" },
+    { value: "importer", label: "واردکننده" },
+    { value: "merchant", label: "بازرگان" },
+    { value: "customs_clearance", label: "ترخیص‌کار گمرکی" },
+    { value: "manufacturer", label: "تولیدکننده" },
+    { value: "sales_agent", label: "نماینده فروش" },
+    { value: "logistics_agent", label: "کارگزار حمل‌ونقل بین‌الملل" },
+];
+
+export function PrmVerificationView({
+    token,
+    initialFirstName,
+    initialLastName,
+    onVerificationUpdated,
+}: PrmVerificationViewProps): React.ReactNode {
+    const [prmActiveScope, setPrmActiveScope] =
+        useState<PrmVerificationScope>("personal");
+    const [prmOverview, setPrmOverview] =
+        useState<PrmVerificationOverview | null>(null);
+    const [prmLoading, setPrmLoading] = useState<boolean>(true);
+    const [prmSubmitting, setPrmSubmitting] = useState<boolean>(false);
+    const [prmError, setPrmError] = useState<string>("");
+    const [prmSuccess, setPrmSuccess] = useState<string>("");
+
+    const [prmFirstName, setPrmFirstName] = useState<string>(
+        initialFirstName ?? "",
+    );
+    const [prmLastName, setPrmLastName] = useState<string>(
+        initialLastName ?? "",
+    );
+    const [prmNationalCode, setPrmNationalCode] = useState<string>("");
+    const [prmBusinessRole, setPrmBusinessRole] = useState<string>("");
+    const [prmBirthDate, setPrmBirthDate] = useState<string>("");
+    const [prmPostalCode, setPrmPostalCode] = useState<string>("");
+    const [prmAddress, setPrmAddress] = useState<string>("");
+    const [prmCardFile, setPrmCardFile] = useState<File | null>(null);
+    const [prmCardPreview, setPrmCardPreview] = useState<string | null>(null);
+
+    useEffect(() => {
+        let isMounted = true;
+
+        async function loadStatus(): Promise<void> {
+            try {
+                const overview = await prmGetVerificationStatus(token);
+                if (!isMounted) {
+                    return;
+                }
+                setPrmOverview(overview);
+                const personal = overview.scopes.personal;
+                setPrmFirstName(personal.first_name ?? initialFirstName ?? "");
+                setPrmLastName(personal.last_name ?? initialLastName ?? "");
+                setPrmNationalCode(personal.national_code ?? "");
+                setPrmBusinessRole(personal.business_role ?? "");
+                setPrmBirthDate(personal.birth_date ?? "");
+                setPrmPostalCode(personal.postal_code ?? "");
+                setPrmAddress(personal.address ?? "");
+                setPrmCardPreview(personal.national_card_front_url ?? null);
+                onVerificationUpdated?.(overview);
+            } catch (error) {
+                if (isMounted) {
+                    setPrmError(
+                        error instanceof Error
+                            ? error.message
+                            : "خطا در دریافت اطلاعات احراز هویت",
+                    );
+                }
+            } finally {
+                if (isMounted) {
+                    setPrmLoading(false);
+                }
+            }
+        }
+
+        if (token) {
+            loadStatus();
+        }
+
+        return () => {
+            isMounted = false;
+        };
+    }, [token, initialFirstName, initialLastName, onVerificationUpdated]);
+
+    const prmHandleNumericInput = (
+        value: string,
+        maxLength: number,
+        setter: (val: string) => void,
+    ): void => {
+        const onlyDigits = value.replace(/[^0-9]/g, "").slice(0, maxLength);
+        setter(onlyDigits);
+    };
+
+    const prmHandleFileChange = (event: ChangeEvent<HTMLInputElement>): void => {
+        const file = event.target.files?.[0] ?? null;
+        if (!file) {
+            return;
+        }
+        setPrmCardFile(file);
+        setPrmCardPreview(URL.createObjectURL(file));
+    };
+
+    const prmHandleSubmit = async (
+        event: FormEvent<HTMLFormElement>,
+    ): Promise<void> => {
+        event.preventDefault();
+        setPrmError("");
+        setPrmSuccess("");
+
+        if (prmNationalCode.length !== 10) {
+            setPrmError("کد ملی باید دقیقاً ۱۰ رقم عددی باشد.");
+            return;
+        }
+
+        if (!prmBusinessRole) {
+            setPrmError("لطفاً نقش تجاری خود را از لیست انتخاب کنید.");
+            return;
+        }
+
+        if (!prmCardFile && !prmOverview?.scopes.personal.has_national_card_front) {
+            setPrmError("آپلود تصویر روی کارت ملی الزامی است.");
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("first_name", prmFirstName.trim());
+        formData.append("last_name", prmLastName.trim());
+        formData.append("national_code", prmNationalCode);
+        formData.append("business_role", prmBusinessRole);
+        formData.append("birth_date", prmBirthDate.trim());
+        if (prmPostalCode) {
+            formData.append("postal_code", prmPostalCode);
+        }
+        if (prmAddress.trim()) {
+            formData.append("address", prmAddress.trim());
+        }
+        if (prmCardFile) {
+            formData.append("national_card_front", prmCardFile);
+        }
+
+        setPrmSubmitting(true);
+
+        try {
+            const result = await prmSubmitPersonalVerification(token, formData);
+            setPrmOverview(result.verification);
+            setPrmSuccess(result.message);
+            onVerificationUpdated?.(result.verification);
+        } catch (error) {
+            setPrmError(
+                error instanceof Error
+                    ? error.message
+                    : "خطا در ثبت اطلاعات احراز هویت",
+            );
+        } finally {
+            setPrmSubmitting(false);
+        }
+    };
+
+    if (prmLoading) {
+        return (
+            <div className="prm-verification-container">
+                <p>در حال بارگذاری وضعیت احراز هویت...</p>
+            </div>
+        );
+    }
+
+    const currentStatus = prmOverview?.overall_status ?? "unverified";
+    const rejectionReason = prmOverview?.scopes.personal.rejection_reason;
+
+    return (
+        <section id="prm-verification-section" className="prm-verification-container">
+            <div className="prm-verification-header">
+                <div className="prm-verification-title-group">
+                    <h2>مرکز احراز هویت آتریانا</h2>
+                    <p>
+                        برای استفاده کامل از امکانات تجاری و دریافت نشان اعتبار، احراز هویت خود را تکمیل کنید.
+                    </p>
+                </div>
+                <PrmVerificationBadge status={currentStatus} />
+            </div>
+
+            <div className="prm-verification-tabs">
+                <button
+                    type="button"
+                    className={`prm-verification-tab ${
+                        prmActiveScope === "personal"
+                            ? "prm-verification-tab-active"
+                            : ""
+                    }`}
+                    onClick={() => setPrmActiveScope("personal")}
+                >
+                    <span>احراز هویت شخصی</span>
+                </button>
+
+                <button
+                    type="button"
+                    className={`prm-verification-tab ${
+                        prmActiveScope === "corporate"
+                            ? "prm-verification-tab-active"
+                            : ""
+                    }`}
+                    onClick={() => setPrmActiveScope("corporate")}
+                >
+                    <span>احراز هویت شرکتی</span>
+                    <span className="prm-verification-tab-soon">به زودی</span>
+                </button>
+
+                <button
+                    type="button"
+                    className={`prm-verification-tab ${
+                        prmActiveScope === "organizational"
+                            ? "prm-verification-tab-active"
+                            : ""
+                    }`}
+                    onClick={() => setPrmActiveScope("organizational")}
+                >
+                    <span>احراز هویت سازمانی</span>
+                    <span className="prm-verification-tab-soon">به زودی</span>
+                </button>
+            </div>
+
+            {prmActiveScope === "personal" && (
+                <form className="prm-verification-form" onSubmit={prmHandleSubmit}>
+                    {rejectionReason && (
+                        <div className="prm-verification-field prm-verification-field-full">
+                            <div className="prm-verification-badge prm-verification-badge-rejected">
+                                دلیل رد قبلی: {rejectionReason}
+                            </div>
+                        </div>
+                    )}
+
+                    {prmError && (
+                        <div className="prm-verification-field prm-verification-field-full">
+                            <div className="prm-verification-badge prm-verification-badge-rejected">
+                                {prmError}
+                            </div>
+                        </div>
+                    )}
+
+                    {prmSuccess && (
+                        <div className="prm-verification-field prm-verification-field-full">
+                            <div className="prm-verification-badge prm-verification-badge-basic">
+                                {prmSuccess}
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="prm-verification-field">
+                        <label htmlFor="prm-verify-first-name">نام دقیق (مطابق کارت ملی)</label>
+                        <input
+                            id="prm-verify-first-name"
+                            type="text"
+                            className="prm-verification-input"
+                            value={prmFirstName}
+                            onChange={(e) => setPrmFirstName(e.target.value)}
+                            required
+                        />
+                    </div>
+
+                    <div className="prm-verification-field">
+                        <label htmlFor="prm-verify-last-name">نام خانوادگی دقیق (مطابق کارت ملی)</label>
+                        <input
+                            id="prm-verify-last-name"
+                            type="text"
+                            className="prm-verification-input"
+                            value={prmLastName}
+                            onChange={(e) => setPrmLastName(e.target.value)}
+                            required
+                        />
+                    </div>
+
+                    <div className="prm-verification-field">
+                        <label htmlFor="prm-verify-national-code">کد ملی (۱۰ رقم بدون خط تیره)</label>
+                        <input
+                            id="prm-verify-national-code"
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            className="prm-verification-input prm-verification-numeric"
+                            value={prmNationalCode}
+                            onChange={(e) =>
+                                prmHandleNumericInput(e.target.value, 10, setPrmNationalCode)
+                            }
+                            placeholder="مثلاً 1234567890"
+                            required
+                        />
+                    </div>
+
+                    <div className="prm-verification-field">
+                        <label htmlFor="prm-verify-business-role">نقش تجاری شما</label>
+                        <select
+                            id="prm-verify-business-role"
+                            className="prm-verification-select"
+                            value={prmBusinessRole}
+                            onChange={(e) => setPrmBusinessRole(e.target.value)}
+                            required
+                        >
+                            <option value="">انتخاب کنید...</option>
+                            {prmBusinessRoleOptions.map((role) => (
+                                <option key={role.value} value={role.value}>
+                                    {role.label}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="prm-verification-field">
+                        <label htmlFor="prm-verify-birth-date">تاریخ تولد</label>
+                        <input
+                            id="prm-verify-birth-date"
+                            type="text"
+                            className="prm-verification-input"
+                            value={prmBirthDate}
+                            onChange={(e) => setPrmBirthDate(e.target.value)}
+                            placeholder="مثلاً 1370/05/14"
+                            required
+                        />
+                    </div>
+
+                    <div className="prm-verification-field">
+                        <label htmlFor="prm-verify-postal-code">کد پستی (اختیاری - ۱۰ رقم)</label>
+                        <input
+                            id="prm-verify-postal-code"
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            className="prm-verification-input prm-verification-numeric"
+                            value={prmPostalCode}
+                            onChange={(e) =>
+                                prmHandleNumericInput(e.target.value, 10, setPrmPostalCode)
+                            }
+                            placeholder="کد پستی ۱۰ رقمی"
+                        />
+                    </div>
+
+                    <div className="prm-verification-field prm-verification-field-full">
+                        <label htmlFor="prm-verify-address">آدرس محل سکونت یا دفتر کار (اختیاری)</label>
+                        <textarea
+                            id="prm-verify-address"
+                            rows={2}
+                            className="prm-verification-textarea"
+                            value={prmAddress}
+                            onChange={(e) => setPrmAddress(e.target.value)}
+                        />
+                    </div>
+
+                    <div className="prm-verification-field prm-verification-field-full">
+                        <label htmlFor="prm-verify-card-front">تصویر روی کارت ملی (فقط رو)</label>
+                        <label htmlFor="prm-verify-card-front" className="prm-verification-upload-box">
+                            <input
+                                id="prm-verify-card-front"
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                hidden
+                                onChange={prmHandleFileChange}
+                            />
+                            {prmCardPreview ? (
+                                <img
+                                    src={prmCardPreview}
+                                    alt="پیش‌نمایش روی کارت ملی"
+                                    className="prm-verification-preview"
+                                />
+                            ) : (
+                                <span>برای انتخاب تصویر روی کارت ملی کلیک کنید (حداکثر ۵ مگابایت)</span>
+                            )}
+                        </label>
+                    </div>
+
+                    <div className="prm-verification-field prm-verification-field-full">
+                        <button
+                            type="submit"
+                            className="prm-verification-submit-btn"
+                            disabled={prmSubmitting}
+                        >
+                            {prmSubmitting
+                                ? "در حال ارسال اطلاعات..."
+                                : "ثبت و ارسال برای احراز هویت"}
+                        </button>
+                    </div>
+                </form>
+            )}
+
+            {prmActiveScope === "corporate" && (
+                <div className="prm-verification-future-box">
+                    <h3>احراز هویت شرکتی</h3>
+                    <p>این بخش برای ثبت و اعتبارسنجی مدارک حقوقی شرکت‌ها به زودی فعال خواهد شد.</p>
+                </div>
+            )}
+
+            {prmActiveScope === "organizational" && (
+                <div className="prm-verification-future-box">
+                    <h3>احراز هویت سازمانی</h3>
+                    <p>این بخش ویژه نهادها و سازمان‌های تجاری به زودی فعال خواهد شد.</p>
+                </div>
+            )}
+        </section>
+    );
+}

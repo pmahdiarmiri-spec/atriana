@@ -1,15 +1,36 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { PrmVerificationStatus } from "@/types/prm-verification";
 
 interface PrmDashboardStatsProps {
   onStatClick: (title: string, description: string) => void;
+  verificationStatus?: PrmVerificationStatus;
+  onVerificationClick?: () => void;
 }
 
 export function PrmDashboardStats({
   onStatClick,
+  verificationStatus = "unverified",
+  onVerificationClick,
 }: PrmDashboardStatsProps): React.ReactNode {
   const t = useTranslations("dashboard");
+
+  const getVerificationLabel = (): string => {
+    if (verificationStatus === "vip_verified") {
+      return t("status.vipVerified");
+    }
+    if (verificationStatus === "basic_verified") {
+      return t("status.verified");
+    }
+    if (verificationStatus === "pending") {
+      return t("status.pendingVerification");
+    }
+    if (verificationStatus === "rejected") {
+      return t("status.rejectedVerification");
+    }
+    return t("status.unverified");
+  };
 
   return (
     <section className="prm-dashboard-stats-grid">
@@ -85,12 +106,16 @@ export function PrmDashboardStats({
 
       <div
         className="prm-stat-card"
-        onClick={() =>
+        onClick={() => {
+          if (onVerificationClick) {
+            onVerificationClick();
+            return;
+          }
           onStatClick(
             t("stats.verification.title"),
             t("stats.verification.desc"),
-          )
-        }
+          );
+        }}
       >
         <div className="prm-stat-icon prm-stat-icon-blue">
           <svg
@@ -109,8 +134,8 @@ export function PrmDashboardStats({
         </div>
 
         <div className="prm-stat-value">
-          <strong className="prm-text-success">
-            {t("status.verified")}
+          <strong className={verificationStatus === "unverified" ? "prm-text-warning" : "prm-text-success"}>
+            {getVerificationLabel()}
           </strong>
         </div>
 

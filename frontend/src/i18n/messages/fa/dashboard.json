@@ -11,6 +11,10 @@
     "betaVersion": "نسخه بتا پلتفرم",
     "comingSoonBadge": "به زودی",
     "verified": "تایید شده",
+    "vipVerified": "تایید ویژه (VIP)",
+    "unverified": "احراز هویت نشده",
+    "pendingVerification": "در انتظار بررسی",
+    "rejectedVerification": "رد شده",
     "understand": "متوجه شدم",
     "loggingOut": "در حال خروج..."
   },

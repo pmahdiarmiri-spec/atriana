@@ -6,6 +6,10 @@ import {
     PrmGateSlugMetadataResponse,
     PrmPaginatedResponse,
 } from "@/types/prm-admin";
+import {
+    PrmAdminReviewDecision,
+    PrmAdminVerificationItem,
+} from "@/types/prm-admin/prm-admin-verification";
 import { PrmCompanyAdminDetails } from "@/types/prm-companies/prm-company-admin";
 import { PrmTicket, PrmTicketMessage, PrmTicketStatus } from "@/types/prm-support";
 
@@ -351,6 +355,55 @@ export function prmAdminReviewCompany(
 ): Promise<{ status: "success"; code: string; company: PrmCompanyAdminDetails }> {
     return prmAdminRequest(
         `/v1/admin/companies/${companyId}/review`,
+        {
+            method: "POST",
+            body: JSON.stringify(payload),
+        },
+        token,
+    );
+}
+
+export function prmAdminGetVerifications(
+    token: string,
+    params?: {
+        status?: string;
+        scope?: string;
+        search?: string;
+        page?: number;
+    },
+): Promise<PrmPaginatedResponse<PrmAdminVerificationItem>> {
+    const searchParams = new URLSearchParams();
+    if (params?.status) searchParams.append("status", params.status);
+    if (params?.scope) searchParams.append("scope", params.scope);
+    if (params?.search) searchParams.append("search", params.search);
+    if (params?.page) searchParams.append("page", String(params.page));
+
+    const queryString = searchParams.toString();
+    return prmAdminRequest(
+        `/v1/admin/verifications${queryString ? `?${queryString}` : ""}`,
+        {
+            method: "GET",
+        },
+        token,
+    );
+}
+
+export function prmAdminReviewVerification(
+    token: string,
+    verificationId: number,
+    payload: {
+        status: PrmAdminReviewDecision;
+        rejection_reason?: string;
+        admin_notes?: string;
+    },
+): Promise<{
+    status: "success";
+    code: string;
+    message: string;
+    verification: PrmAdminVerificationItem;
+}> {
+    return prmAdminRequest(
+        `/v1/admin/verifications/${verificationId}/review`,
         {
             method: "POST",
             body: JSON.stringify(payload),

@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\PrmAdmin\Companies\PrmAdminCompanyController;
 use App\Http\Controllers\Api\PrmAdmin\Companies\PrmAdminCompanyUpdateController;
 use App\Http\Controllers\Api\PrmAdmin\PrmAdminAuthController;
 use App\Http\Controllers\Api\PrmAdmin\PrmSuperAdminController;
+use App\Http\Controllers\Api\PrmAdmin\Verification\PrmAdminVerificationController;
 use App\Http\Controllers\Api\PrmAuth\PrmAuthController;
 use App\Http\Controllers\Api\PrmAuth\PrmIdentifyAuthController;
 use App\Http\Controllers\Api\PrmAuth\PrmLocationController;
@@ -17,7 +18,6 @@ use App\Http\Controllers\Api\PrmAuth\PrmVerifyCodeController;
 use App\Http\Controllers\Api\PrmSettings\PrmAccountSettingsController;
 use App\Http\Controllers\Api\PrmSettings\PrmSubscriptionController;
 use App\Http\Controllers\Api\PrmSupport\PrmAdminTicketController;
-use App\Http\Controllers\Api\PrmSupport\PrmSuperAdminTicketController;
 use App\Http\Controllers\Api\PrmSupport\PrmTicketCategoryController;
 use App\Http\Controllers\Api\PrmSupport\PrmTicketController;
 use App\Http\Controllers\Api\PrmTariffSearch\PrmTariffSearchController;
@@ -113,6 +113,12 @@ Route::prefix('v1/admin')->middleware(['auth:sanctum', PrmRequireAdminRoleMiddle
         Route::post('/updates/{updateRequest}/review', [PrmAdminCompanyUpdateController::class, 'review']);
     });
 
+    Route::prefix('verifications')->group(function () {
+        Route::get('/', [PrmAdminVerificationController::class, 'index']);
+        Route::get('/{verification}', [PrmAdminVerificationController::class, 'show']);
+        Route::post('/{verification}/review', [PrmAdminVerificationController::class, 'review']);
+    });
+
     Route::middleware(PrmRequireSuperAdminMiddleware::class)->group(function () {
         Route::get('/gate/slug', [PrmSuperAdminController::class, 'getGateSlug']);
         Route::post('/gate/regenerate', [PrmSuperAdminController::class, 'regenerateGateSlug']);
@@ -129,3 +135,4 @@ require __DIR__ . '/prm_tradeflow.php';
 require __DIR__ . '/prm_chat.php';
 require __DIR__ . '/prm_chat_moderation.php';
 require __DIR__ . '/prm_Meeting.php';
+require __DIR__ . '/prm_verification.php';
