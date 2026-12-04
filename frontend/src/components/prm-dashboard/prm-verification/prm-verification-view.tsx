@@ -11,6 +11,7 @@ import {
     prmSubmitPersonalVerification,
 } from "@/lib/prm-verification/prm-verification-api";
 import { PrmVerificationBadge } from "./prm-verification-badge";
+import { PrmCalendarPicker } from "@/components/layout/prm-calendar-picker";
 import "@/styles/dashboard/prm-verification.css";
 
 interface PrmVerificationViewProps {
@@ -29,10 +30,10 @@ const prmBusinessRoleOptions: Array<{
     { value: "exporter", label: "صادرکننده" },
     { value: "importer", label: "واردکننده" },
     { value: "merchant", label: "بازرگان" },
-    { value: "customs_clearance", label: "ترخیص‌کار گمرکی" },
+    { value: "customs_clearance", label: "ترخیصکار گمرکی" },
     { value: "manufacturer", label: "تولیدکننده" },
     { value: "sales_agent", label: "نماینده فروش" },
-    { value: "logistics_agent", label: "کارگزار حمل‌ونقل بین‌الملل" },
+    { value: "logistics_agent", label: "کارگزار حملونقل بینالملل" },
 ];
 
 export function PrmVerificationView({
@@ -108,16 +109,28 @@ export function PrmVerificationView({
         };
     }, [token, initialFirstName, initialLastName, onVerificationUpdated]);
 
+    const currentStatus = prmOverview?.overall_status ?? "unverified";
+    const isFormLocked =
+        currentStatus === "pending" ||
+        currentStatus === "basic_verified" ||
+        currentStatus === "vip_verified";
+
     const prmHandleNumericInput = (
         value: string,
         maxLength: number,
         setter: (val: string) => void,
     ): void => {
+        if (isFormLocked) {
+            return;
+        }
         const onlyDigits = value.replace(/[^0-9]/g, "").slice(0, maxLength);
         setter(onlyDigits);
     };
 
     const prmHandleFileChange = (event: ChangeEvent<HTMLInputElement>): void => {
+        if (isFormLocked) {
+            return;
+        }
         const file = event.target.files?.[0] ?? null;
         if (!file) {
             return;
@@ -130,6 +143,9 @@ export function PrmVerificationView({
         event: FormEvent<HTMLFormElement>,
     ): Promise<void> => {
         event.preventDefault();
+        if (isFormLocked) {
+            return;
+        }
         setPrmError("");
         setPrmSuccess("");
 
@@ -140,6 +156,11 @@ export function PrmVerificationView({
 
         if (!prmBusinessRole) {
             setPrmError("لطفاً نقش تجاری خود را از لیست انتخاب کنید.");
+            return;
+        }
+
+        if (!prmBirthDate.trim()) {
+            setPrmError("انتخاب تاریخ تولد الزامی است.");
             return;
         }
 
@@ -190,8 +211,8 @@ export function PrmVerificationView({
         );
     }
 
-    const currentStatus = prmOverview?.overall_status ?? "unverified";
     const rejectionReason = prmOverview?.scopes.personal.rejection_reason;
+    const lockedInputStyle = isFormLocked ? { cursor: "default" } : undefined;
 
     return (
         <section id="prm-verification-section" className="prm-verification-container">
@@ -247,6 +268,16 @@ export function PrmVerificationView({
 
             {prmActiveScope === "personal" && (
                 <form className="prm-verification-form" onSubmit={prmHandleSubmit}>
+                    {isFormLocked && (
+                        <div className="prm-verification-field prm-verification-field-full">
+                            <div className="prm-verification-badge prm-verification-badge-pending">
+                                {currentStatus === "pending"
+                                    ? "درخواست احراز هویت شما ثبت گردیده و در حال بررسی است؛ در این مرحله امکان ویرایش اطلاعات وجود ندارد."
+                                    : "اطلاعات احراز هویت شما تایید شده است و امکان ویرایش آن وجود ندارد."}
+                            </div>
+                        </div>
+                    )}
+
                     {rejectionReason && (
                         <div className="prm-verification-field prm-verification-field-full">
                             <div className="prm-verification-badge prm-verification-badge-rejected">
@@ -277,8 +308,10 @@ export function PrmVerificationView({
                             id="prm-verify-first-name"
                             type="text"
                             className="prm-verification-input"
+                            style={lockedInputStyle}
                             value={prmFirstName}
                             onChange={(e) => setPrmFirstName(e.target.value)}
+                            readOnly={isFormLocked}
                             required
                         />
                     </div>
@@ -289,8 +322,10 @@ export function PrmVerificationView({
                             id="prm-verify-last-name"
                             type="text"
                             className="prm-verification-input"
+                            style={lockedInputStyle}
                             value={prmLastName}
                             onChange={(e) => setPrmLastName(e.target.value)}
+                            readOnly={isFormLocked}
                             required
                         />
                     </div>
@@ -303,11 +338,13 @@ export function PrmVerificationView({
                             inputMode="numeric"
                             pattern="[0-9]*"
                             className="prm-verification-input prm-verification-numeric"
+                            style={lockedInputStyle}
                             value={prmNationalCode}
                             onChange={(e) =>
                                 prmHandleNumericInput(e.target.value, 10, setPrmNationalCode)
                             }
                             placeholder="مثلاً 1234567890"
+                            readOnly={isFormLocked}
                             required
                         />
                     </div>
@@ -317,8 +354,10 @@ export function PrmVerificationView({
                         <select
                             id="prm-verify-business-role"
                             className="prm-verification-select"
+                            style={lockedInputStyle}
                             value={prmBusinessRole}
                             onChange={(e) => setPrmBusinessRole(e.target.value)}
+                            disabled={isFormLocked}
                             required
                         >
                             <option value="">انتخاب کنید...</option>
@@ -332,13 +371,12 @@ export function PrmVerificationView({
 
                     <div className="prm-verification-field">
                         <label htmlFor="prm-verify-birth-date">تاریخ تولد</label>
-                        <input
+                        <PrmCalendarPicker
                             id="prm-verify-birth-date"
-                            type="text"
-                            className="prm-verification-input"
                             value={prmBirthDate}
-                            onChange={(e) => setPrmBirthDate(e.target.value)}
-                            placeholder="مثلاً 1370/05/14"
+                            onChange={setPrmBirthDate}
+                            placeholder="انتخاب تاریخ تولد"
+                            disabled={isFormLocked}
                             required
                         />
                     </div>
@@ -351,11 +389,13 @@ export function PrmVerificationView({
                             inputMode="numeric"
                             pattern="[0-9]*"
                             className="prm-verification-input prm-verification-numeric"
+                            style={lockedInputStyle}
                             value={prmPostalCode}
                             onChange={(e) =>
                                 prmHandleNumericInput(e.target.value, 10, setPrmPostalCode)
                             }
                             placeholder="کد پستی ۱۰ رقمی"
+                            readOnly={isFormLocked}
                         />
                     </div>
 
@@ -365,25 +405,32 @@ export function PrmVerificationView({
                             id="prm-verify-address"
                             rows={2}
                             className="prm-verification-textarea"
+                            style={lockedInputStyle}
                             value={prmAddress}
                             onChange={(e) => setPrmAddress(e.target.value)}
+                            readOnly={isFormLocked}
                         />
                     </div>
 
                     <div className="prm-verification-field prm-verification-field-full">
                         <label htmlFor="prm-verify-card-front">تصویر روی کارت ملی (فقط رو)</label>
-                        <label htmlFor="prm-verify-card-front" className="prm-verification-upload-box">
+                        <label
+                            htmlFor={isFormLocked ? undefined : "prm-verify-card-front"}
+                            className="prm-verification-upload-box"
+                            style={lockedInputStyle}
+                        >
                             <input
                                 id="prm-verify-card-front"
                                 type="file"
                                 accept="image/jpeg,image/png,image/webp"
                                 hidden
+                                disabled={isFormLocked}
                                 onChange={prmHandleFileChange}
                             />
                             {prmCardPreview ? (
                                 <img
                                     src={prmCardPreview}
-                                    alt="پیش‌نمایش روی کارت ملی"
+                                    alt="پیشنمایش روی کارت ملی"
                                     className="prm-verification-preview"
                                 />
                             ) : (
@@ -392,31 +439,33 @@ export function PrmVerificationView({
                         </label>
                     </div>
 
-                    <div className="prm-verification-field prm-verification-field-full">
-                        <button
-                            type="submit"
-                            className="prm-verification-submit-btn"
-                            disabled={prmSubmitting}
-                        >
-                            {prmSubmitting
-                                ? "در حال ارسال اطلاعات..."
-                                : "ثبت و ارسال برای احراز هویت"}
-                        </button>
-                    </div>
+                    {!isFormLocked && (
+                        <div className="prm-verification-field prm-verification-field-full">
+                            <button
+                                type="submit"
+                                className="prm-verification-submit-btn"
+                                disabled={prmSubmitting}
+                            >
+                                {prmSubmitting
+                                    ? "در حال ارسال اطلاعات..."
+                                    : "ثبت و ارسال برای احراز هویت"}
+                            </button>
+                        </div>
+                    )}
                 </form>
             )}
 
             {prmActiveScope === "corporate" && (
                 <div className="prm-verification-future-box">
                     <h3>احراز هویت شرکتی</h3>
-                    <p>این بخش برای ثبت و اعتبارسنجی مدارک حقوقی شرکت‌ها به زودی فعال خواهد شد.</p>
+                    <p>این بخش برای ثبت و اعتبارسنجی مدارک حقوقی شرکتها به زودی فعال خواهد شد.</p>
                 </div>
             )}
 
             {prmActiveScope === "organizational" && (
                 <div className="prm-verification-future-box">
                     <h3>احراز هویت سازمانی</h3>
-                    <p>این بخش ویژه نهادها و سازمان‌های تجاری به زودی فعال خواهد شد.</p>
+                    <p>این بخش ویژه نهادها و سازمانهای تجاری به زودی فعال خواهد شد.</p>
                 </div>
             )}
         </section>

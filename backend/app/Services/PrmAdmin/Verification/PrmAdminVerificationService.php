@@ -6,12 +6,19 @@ use App\Enums\PrmVerification\PrmVerificationStatus;
 use App\Models\PrmAdminAuditLog;
 use App\Models\PrmVerification\PrmUserVerification;
 use App\Models\User;
+use App\Services\PrmNotifications\Channels\PrmVerificationSmsNotificationService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class PrmAdminVerificationService
 {
+    public function __construct(
+        protected PrmVerificationSmsNotificationService $verificationSmsService
+    ) {
+    }
+
     public function list(array $filters): LengthAwarePaginator
     {
         $query = PrmUserVerification::query()
@@ -62,8 +69,9 @@ class PrmAdminVerificationService
         ?string $ipAddress = null,
         ?string $userAgent = null
     ): array {
-        return DB::transaction(function () use ($verification, $admin, $data, $ipAddress, $userAgent) {
-            $newStatus = PrmVerificationStatus::from($data['status']);
+        $newStatus = PrmVerificationStatus::from($data['status']);
+
+        $result = DB::transaction(function () use ($verification, $admin, $data, $newStatus, $ipAddress, $userAgent) {
             $previousStatus = $verification->status->value;
 
             $verification->status = $newStatus;
@@ -102,8 +110,18 @@ class PrmAdminVerificationService
 
             $verification->load(['user:id,name,first_name,last_name,email,mobile', 'reviewer:id,name,email']);
 
-            return $this->formatVerification($verification);
+            return $verification;
         });
+
+        $mobile = $result->user?->mobile;
+        if (filled($mobile)) {
+            try {
+                $this->verificationSmsService->sendStatusUpdate((string) $mobile, $newStatus);
+            } catch (Throwable) {
+            }
+        }
+
+        return $this->formatVerification($result);
     }
 
     protected function formatVerification(PrmUserVerification $item): array

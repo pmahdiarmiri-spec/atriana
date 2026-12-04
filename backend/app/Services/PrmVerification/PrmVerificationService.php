@@ -67,6 +67,17 @@ class PrmVerificationService
                 'scope' => PrmVerificationScope::PERSONAL->value,
             ]);
 
+            if (
+                $verification->exists &&
+                in_array($verification->status, [
+                    PrmVerificationStatus::PENDING,
+                    PrmVerificationStatus::BASIC_VERIFIED,
+                    PrmVerificationStatus::VIP_VERIFIED,
+                ], true)
+            ) {
+                abort(422, 'درخواست احراز هویت شما پیش‌تر ثبت شده است و در این وضعیت امکان ویرایش وجود ندارد.');
+            }
+
             $cardPath = $verification->national_card_front_path;
 
             if ($nationalCardFront !== null) {
