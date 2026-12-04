@@ -22,6 +22,72 @@ export async function prmGetVerificationStatus(
     return data.verification as PrmVerificationOverview;
 }
 
+export async function prmSendVerificationMobileOtp(
+    token: string,
+    mobile: string,
+): Promise<{ message: string }> {
+    const response = await fetch(
+        `${prmApiBaseUrl}/v1/verification/mobile/send-otp`,
+        {
+            method: "POST",
+            headers: {
+                Accept: "application/json",
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ mobile }),
+        },
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        const firstError = data?.errors
+            ? (Object.values(data.errors)[0] as string[])?.[0]
+            : null;
+        throw new Error(
+            firstError ?? data?.message ?? "خطا در ارسال کد تایید موبایل",
+        );
+    }
+
+    return { message: data.message };
+}
+
+export async function prmVerifyVerificationMobileOtp(
+    token: string,
+    mobile: string,
+    code: string,
+): Promise<{ message: string; verification: PrmVerificationOverview }> {
+    const response = await fetch(
+        `${prmApiBaseUrl}/v1/verification/mobile/verify-otp`,
+        {
+            method: "POST",
+            headers: {
+                Accept: "application/json",
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ mobile, code }),
+        },
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        const firstError = data?.errors
+            ? (Object.values(data.errors)[0] as string[])?.[0]
+            : null;
+        throw new Error(
+            firstError ?? data?.message ?? "خطا در تایید کد احراز هویت",
+        );
+    }
+
+    return {
+        message: data.message,
+        verification: data.verification as PrmVerificationOverview,
+    };
+}
+
 export async function prmSubmitPersonalVerification(
     token: string,
     formData: FormData,

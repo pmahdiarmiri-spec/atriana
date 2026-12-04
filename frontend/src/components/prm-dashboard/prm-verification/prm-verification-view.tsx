@@ -8,7 +8,9 @@ import {
 } from "@/types/prm-verification";
 import {
     prmGetVerificationStatus,
+    prmSendVerificationMobileOtp,
     prmSubmitPersonalVerification,
+    prmVerifyVerificationMobileOtp,
 } from "@/lib/prm-verification/prm-verification-api";
 import { PrmVerificationBadge } from "./prm-verification-badge";
 import { PrmCalendarPicker } from "@/components/layout/prm-calendar-picker";
@@ -58,6 +60,12 @@ export function PrmVerificationView({
         initialLastName ?? "",
     );
     const [prmNationalCode, setPrmNationalCode] = useState<string>("");
+    const [prmMobile, setPrmMobile] = useState<string>("");
+    const [prmMobileVerified, setPrmMobileVerified] = useState<boolean>(false);
+    const [prmOtpCode, setPrmOtpCode] = useState<string>("");
+    const [prmOtpSent, setPrmOtpSent] = useState<boolean>(false);
+    const [prmOtpLoading, setPrmOtpLoading] = useState<boolean>(false);
+
     const [prmBusinessRole, setPrmBusinessRole] = useState<string>("");
     const [prmBirthDate, setPrmBirthDate] = useState<string>("");
     const [prmPostalCode, setPrmPostalCode] = useState<string>("");
@@ -76,9 +84,15 @@ export function PrmVerificationView({
                 }
                 setPrmOverview(overview);
                 const personal = overview.scopes.personal;
+                const overviewWithMobile = overview as PrmVerificationOverview & {
+                    mobile?: string | null;
+                    mobile_verified?: boolean;
+                };
                 setPrmFirstName(personal.first_name ?? initialFirstName ?? "");
                 setPrmLastName(personal.last_name ?? initialLastName ?? "");
                 setPrmNationalCode(personal.national_code ?? "");
+                setPrmMobile(overviewWithMobile.mobile ?? "");
+                setPrmMobileVerified(Boolean(overviewWithMobile.mobile_verified));
                 setPrmBusinessRole(personal.business_role ?? "");
                 setPrmBirthDate(personal.birth_date ?? "");
                 setPrmPostalCode(personal.postal_code ?? "");
@@ -127,6 +141,70 @@ export function PrmVerificationView({
         setter(onlyDigits);
     };
 
+    const prmHandleSendOtp = async (): Promise<void> => {
+        if (isFormLocked) {
+            return;
+        }
+        setPrmError("");
+        setPrmSuccess("");
+
+        if (!/^09\d{9}$/.test(prmMobile)) {
+            setPrmError("شماره موبایل باید ۱۱ رقم و با 09 شروع شود.");
+            return;
+        }
+
+        setPrmOtpLoading(true);
+        try {
+            const res = await prmSendVerificationMobileOtp(token, prmMobile);
+            setPrmOtpSent(true);
+            setPrmSuccess(res.message);
+        } catch (error) {
+            setPrmError(
+                error instanceof Error
+                    ? error.message
+                    : "خطا در ارسال کد تایید",
+            );
+        } finally {
+            setPrmOtpLoading(false);
+        }
+    };
+
+    const prmHandleVerifyOtp = async (): Promise<void> => {
+        if (isFormLocked) {
+            return;
+        }
+        setPrmError("");
+        setPrmSuccess("");
+
+        if (prmOtpCode.length !== 5) {
+            setPrmError("کد تایید احراز هویت باید دقیقاً ۵ رقم باشد.");
+            return;
+        }
+
+        setPrmOtpLoading(true);
+        try {
+            const res = await prmVerifyVerificationMobileOtp(
+                token,
+                prmMobile,
+                prmOtpCode,
+            );
+            setPrmOverview(res.verification);
+            setPrmMobileVerified(true);
+            setPrmOtpSent(false);
+            setPrmOtpCode("");
+            setPrmSuccess(res.message);
+            onVerificationUpdated?.(res.verification);
+        } catch (error) {
+            setPrmError(
+                error instanceof Error
+                    ? error.message
+                    : "خطا در تایید کد احراز هویت",
+            );
+        } finally {
+            setPrmOtpLoading(false);
+        }
+    };
+
     const prmHandleFileChange = (event: ChangeEvent<HTMLInputElement>): void => {
         if (isFormLocked) {
             return;
@@ -148,6 +226,11 @@ export function PrmVerificationView({
         }
         setPrmError("");
         setPrmSuccess("");
+
+        if (!prmMobileVerified) {
+            setPrmError("ابتدا باید شماره موبایل خود را با کد تایید ۵ رقمی احراز هویت کنید.");
+            return;
+        }
 
         if (prmNationalCode.length !== 10) {
             setPrmError("کد ملی باید دقیقاً ۱۰ رقم عددی باشد.");
@@ -302,6 +385,79 @@ export function PrmVerificationView({
                         </div>
                     )}
 
+                    <div className="prm-verification-field prm-verification-field-full">
+                        <label htmlFor="prm-verify-mobile">
+                            شماره موبایل (تاکید مهم: سیم‌کارت حتماً باید به نام صاحب کد ملی باشد)
+                        </label>
+                        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                            <input
+                                id="prm-verify-mobile"
+                                type="text"
+                                inputMode="numeric"
+                                pattern="[0-9]*"
+                                className="prm-verification-input prm-verification-numeric"
+                                style={{ ...lockedInputStyle, flex: 1, minWidth: "200px" }}
+                                value={prmMobile}
+                                onChange={(e) => {
+                                    prmHandleNumericInput(e.target.value, 11, setPrmMobile);
+                                    setPrmMobileVerified(false);
+                                    setPrmOtpSent(false);
+                                }}
+                                placeholder="09120000000"
+                                readOnly={isFormLocked}
+                                required
+                            />
+                            {!isFormLocked && !prmMobileVerified && (
+                                <button
+                                    type="button"
+                                    className="prm-verification-submit-btn"
+                                    style={{ width: "auto", padding: "0 16px" }}
+                                    onClick={prmHandleSendOtp}
+                                    disabled={prmOtpLoading}
+                                >
+                                    {prmOtpLoading ? "در حال ارسال..." : "ارسال کد تایید ۵ رقمی"}
+                                </button>
+                            )}
+                            {prmMobileVerified && (
+                                <span className="prm-verification-badge prm-verification-badge-basic">
+                                    موبایل تایید شده
+                                </span>
+                            )}
+                        </div>
+                    </div>
+
+                    {!isFormLocked && prmOtpSent && !prmMobileVerified && (
+                        <div className="prm-verification-field prm-verification-field-full">
+                            <label htmlFor="prm-verify-mobile-otp">
+                                تایید کد احراز هویت (۵ رقمی)
+                            </label>
+                            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                                <input
+                                    id="prm-verify-mobile-otp"
+                                    type="text"
+                                    inputMode="numeric"
+                                    pattern="[0-9]*"
+                                    className="prm-verification-input prm-verification-numeric"
+                                    style={{ flex: 1, minWidth: "160px" }}
+                                    value={prmOtpCode}
+                                    onChange={(e) =>
+                                        prmHandleNumericInput(e.target.value, 5, setPrmOtpCode)
+                                    }
+                                    placeholder="کد ۵ رقمی پیامک‌شده"
+                                />
+                                <button
+                                    type="button"
+                                    className="prm-verification-submit-btn"
+                                    style={{ width: "auto", padding: "0 16px" }}
+                                    onClick={prmHandleVerifyOtp}
+                                    disabled={prmOtpLoading}
+                                >
+                                    {prmOtpLoading ? "در حال بررسی..." : "تایید کد"}
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
                     <div className="prm-verification-field">
                         <label htmlFor="prm-verify-first-name">نام دقیق (مطابق کارت ملی)</label>
                         <input
@@ -447,7 +603,7 @@ export function PrmVerificationView({
                                 disabled={prmSubmitting}
                             >
                                 {prmSubmitting
-                                    ? "در حال ارسال اطلاعات..."
+                                    ? "در حال استعلام شاهکار و ارسال اطلاعات..."
                                     : "ثبت و ارسال برای احراز هویت"}
                             </button>
                         </div>

@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Api\PrmVerification;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\PrmVerification\PrmSendVerificationMobileOtpRequest;
 use App\Http\Requests\PrmVerification\PrmSubmitPersonalVerificationRequest;
+use App\Http\Requests\PrmVerification\PrmVerifyVerificationMobileOtpRequest;
+use App\Services\PrmVerification\PrmVerificationMobileOtpService;
 use App\Services\PrmVerification\PrmVerificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -11,7 +14,8 @@ use Illuminate\Http\Request;
 class PrmVerificationController extends Controller
 {
     public function __construct(
-        protected PrmVerificationService $verificationService
+        protected PrmVerificationService $verificationService,
+        protected PrmVerificationMobileOtpService $mobileOtpService
     ) {
     }
 
@@ -22,6 +26,38 @@ class PrmVerificationController extends Controller
         return response()->json([
             'status' => 'success',
             'code' => 'prm_verification_overview_retrieved',
+            'verification' => $overview,
+        ]);
+    }
+
+    public function sendMobileOtp(PrmSendVerificationMobileOtpRequest $request): JsonResponse
+    {
+        $this->mobileOtpService->sendOtp(
+            user: $request->user(),
+            mobile: $request->validated('mobile')
+        );
+
+        return response()->json([
+            'status' => 'success',
+            'code' => 'prm_verification_mobile_otp_sent',
+            'message' => 'کد تایید احراز هویت ۵ رقمی به شماره موبایل شما ارسال شد.',
+        ]);
+    }
+
+    public function verifyMobileOtp(PrmVerifyVerificationMobileOtpRequest $request): JsonResponse
+    {
+        $updatedUser = $this->mobileOtpService->verifyOtp(
+            user: $request->user(),
+            mobile: $request->validated('mobile'),
+            code: $request->validated('code')
+        );
+
+        $overview = $this->verificationService->getOverview($updatedUser);
+
+        return response()->json([
+            'status' => 'success',
+            'code' => 'prm_verification_mobile_verified',
+            'message' => 'شماره موبایل شما با موفقیت تایید شد.',
             'verification' => $overview,
         ]);
     }

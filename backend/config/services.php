@@ -34,5 +34,9 @@ return [
         'key' => env('LIVEKIT_API_KEY'),
         'secret' => env('LIVEKIT_API_SECRET'),
     ],
+    'shahkar' => [
+        'base_url' => env('SHAHKAR_BASE_URL', 'https://s.api.ir/api/sw1/Shahkar'),
+        'api_key' => env('SHAHKAR_API_KEY'),
+    ],
 
 ];
