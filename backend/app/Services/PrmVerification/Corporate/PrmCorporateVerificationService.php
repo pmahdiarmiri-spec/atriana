@@ -10,6 +10,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 class PrmCorporateVerificationService
 {
@@ -27,6 +28,21 @@ class PrmCorporateVerificationService
             $latestChangesFile,
             $introLetterFile
         ) {
+            $existing = PrmUserVerification::where('user_id', $user->id)
+                ->where('scope', PrmVerificationScope::CORPORATE->value)
+                ->first();
+
+            if (
+                $existing &&
+                in_array($existing->status, [
+                    PrmVerificationStatus::PENDING,
+                    PrmVerificationStatus::BASIC_VERIFIED,
+                    PrmVerificationStatus::VIP_VERIFIED,
+                ], true)
+            ) {
+                throw new RuntimeException('درخواست احراز هویت شرکتی شما قبلاً ثبت شده و تا زمان بررسی یا رد شدن، امکان ویرایش اطلاعات وجود ندارد.');
+            }
+
             $representativeUserId = $user->id;
             $hasDifferentRepresentative = filter_var($data['has_representative'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
@@ -48,10 +64,6 @@ class PrmCorporateVerificationService
             $gazettePath = $officialGazetteFile?->store('prm_verifications/corporate/gazette', 'public');
             $changesPath = $latestChangesFile?->store('prm_verifications/corporate/changes', 'public');
             $introPath = $introLetterFile?->store('prm_verifications/corporate/intro', 'public');
-
-            $existing = PrmUserVerification::where('user_id', $user->id)
-                ->where('scope', PrmVerificationScope::CORPORATE->value)
-                ->first();
 
             $metadata = [
                 'company_name' => $data['company_name'],

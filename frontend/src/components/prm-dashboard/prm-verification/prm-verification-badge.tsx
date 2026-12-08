@@ -4,15 +4,26 @@ import { PrmVerificationStatus } from "@/types/prm-verification";
 
 interface PrmVerificationBadgeProps {
     status: PrmVerificationStatus;
+    scope?: "personal" | "corporate" | "organizational";
 }
 
 export function PrmVerificationBadge({
     status,
+    scope,
 }: PrmVerificationBadgeProps): React.ReactNode {
+    const scopeLabel =
+        scope === "corporate"
+            ? "احراز هویت شرکتی: "
+            : scope === "personal"
+              ? "احراز هویت شخصی: "
+              : scope === "organizational"
+                ? "احراز هویت سازمانی: "
+                : "";
+
     if (status === "vip_verified") {
         return (
             <span className="prm-verification-badge prm-verification-badge-vip">
-                تایید ویژه (VIP)
+                {scopeLabel}تایید ویژه (VIP)
             </span>
         );
     }
@@ -20,7 +31,7 @@ export function PrmVerificationBadge({
     if (status === "basic_verified") {
         return (
             <span className="prm-verification-badge prm-verification-badge-basic">
-                تایید شده
+                {scopeLabel}تایید شده
             </span>
         );
     }
@@ -28,7 +39,7 @@ export function PrmVerificationBadge({
     if (status === "pending") {
         return (
             <span className="prm-verification-badge prm-verification-badge-pending">
-                در انتظار بررسی
+                {scopeLabel}در انتظار بررسی
             </span>
         );
     }
@@ -36,14 +47,14 @@ export function PrmVerificationBadge({
     if (status === "rejected") {
         return (
             <span className="prm-verification-badge prm-verification-badge-rejected">
-                رد شده
+                {scopeLabel}رد شده
             </span>
         );
     }
 
     return (
         <span className="prm-verification-badge prm-verification-badge-unverified">
-            احراز هویت نشده
+            {scopeLabel}احراز هویت نشده
         </span>
     );
 }

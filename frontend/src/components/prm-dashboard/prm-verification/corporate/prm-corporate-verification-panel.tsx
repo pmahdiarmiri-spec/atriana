@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
     prmInquireCorporateByNationalId,
     prmSubmitCorporateVerification,
@@ -15,12 +15,79 @@ interface PrmCorporateVerificationPanelProps {
     onSuccess: (overview: PrmVerificationOverview) => void;
 }
 
+interface PrmCorporateMetadata {
+    company_name?: string;
+    company_type?: string | null;
+    national_id?: string;
+    register_number?: string;
+    register_date?: string | null;
+    economic_code?: string;
+    province?: string;
+    city?: string;
+    company_phone?: string;
+    company_email?: string;
+    website?: string | null;
+    ceo?: {
+        first_name?: string;
+        last_name?: string;
+        national_code?: string;
+        mobile?: string;
+    };
+    has_representative?: boolean;
+    representative?: {
+        first_name?: string | null;
+        last_name?: string | null;
+        national_code?: string | null;
+        mobile?: string | null;
+        position?: string | null;
+    } | null;
+    documents?: {
+        official_gazette_path?: string | null;
+        latest_changes_path?: string | null;
+        intro_letter_path?: string | null;
+    };
+    vip_requested?: boolean;
+}
+
 export function PrmCorporateVerificationPanel({
     token,
     initialNationalId = "",
     overview,
     onSuccess,
 }: PrmCorporateVerificationPanelProps): React.ReactNode {
+    const corporateRecord = useMemo(() => {
+        const raw = overview as unknown as Record<string, unknown> | null | undefined;
+        if (!raw) {
+            return null;
+        }
+        const nested = raw.corporate as Record<string, unknown> | undefined;
+        if (nested && typeof nested === "object") {
+            return nested;
+        }
+        if (raw.scope === "corporate") {
+            return raw;
+        }
+        return null;
+    }, [overview]);
+
+    const corporateStatus = useMemo(() => {
+        const status = corporateRecord?.status ?? overview?.status ?? "unverified";
+        return String(status) as PrmVerificationOverview["status"];
+    }, [corporateRecord, overview]);
+
+    const isLocked = useMemo(() => {
+        return (
+            corporateStatus === "pending" ||
+            corporateStatus === "basic_verified" ||
+            corporateStatus === "vip_verified"
+        );
+    }, [corporateStatus]);
+
+    const rejectionReason = useMemo(() => {
+        const reason = corporateRecord?.rejection_reason ?? (overview as unknown as Record<string, unknown> | null)?.rejection_reason;
+        return typeof reason === "string" && reason.trim().length > 0 ? reason : null;
+    }, [corporateRecord, overview]);
+
     const [nationalId, setNationalId] = useState(initialNationalId);
     const [companyName, setCompanyName] = useState("");
     const [companyType, setCompanyType] = useState("");
@@ -50,12 +117,103 @@ export function PrmCorporateVerificationPanel({
     const [gazetteFile, setGazetteFile] = useState<File | null>(null);
     const [changesFile, setChangesFile] = useState<File | null>(null);
     const [introFile, setIntroFile] = useState<File | null>(null);
+    const [uploadedGazettePath, setUploadedGazettePath] = useState<string | null>(null);
+    const [uploadedChangesPath, setUploadedChangesPath] = useState<string | null>(null);
+    const [uploadedIntroPath, setUploadedIntroPath] = useState<string | null>(null);
     const [inquiring, setInquiring] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+    useEffect(() => {
+        if (!corporateRecord) {
+            return;
+        }
+
+        const meta = (corporateRecord.metadata ?? {}) as PrmCorporateMetadata;
+
+        if (meta.national_id) {
+            setNationalId(meta.national_id);
+        }
+        if (meta.company_name) {
+            setCompanyName(meta.company_name);
+        }
+        if (meta.company_type !== undefined) {
+            setCompanyType(meta.company_type ?? "");
+        }
+        if (meta.register_number) {
+            setRegisterNumber(meta.register_number);
+        }
+        if (meta.register_date !== undefined) {
+            setRegisterDate(meta.register_date ?? "");
+        }
+        if (meta.economic_code) {
+            setEconomicCode(meta.economic_code);
+        }
+        if (typeof corporateRecord.business_role === "string" && corporateRecord.business_role) {
+            setBusinessRole(corporateRecord.business_role);
+        }
+        if (meta.province) {
+            setProvince(meta.province);
+        }
+        if (meta.city) {
+            setCity(meta.city);
+        }
+        if (typeof corporateRecord.postal_code === "string") {
+            setPostalCode(corporateRecord.postal_code);
+        }
+        if (typeof corporateRecord.address === "string") {
+            setAddress(corporateRecord.address);
+        }
+        if (meta.company_phone) {
+            setCompanyPhone(meta.company_phone);
+        }
+        if (meta.company_email) {
+            setCompanyEmail(meta.company_email);
+        }
+        if (meta.website !== undefined) {
+            setWebsite(meta.website ?? "");
+        }
+
+        setCeoFirstName(
+            meta.ceo?.first_name ??
+                (typeof corporateRecord.first_name === "string" ? corporateRecord.first_name : ""),
+        );
+        setCeoLastName(
+            meta.ceo?.last_name ??
+                (typeof corporateRecord.last_name === "string" ? corporateRecord.last_name : ""),
+        );
+        setCeoNationalCode(
+            meta.ceo?.national_code ??
+                (typeof corporateRecord.national_code === "string" ? corporateRecord.national_code : ""),
+        );
+        if (meta.ceo?.mobile) {
+            setCeoMobile(meta.ceo.mobile);
+        }
+
+        const hasRep = Boolean(meta.has_representative);
+        setHasRepresentative(hasRep);
+        if (hasRep && meta.representative) {
+            setRepFirstName(meta.representative.first_name ?? "");
+            setRepLastName(meta.representative.last_name ?? "");
+            setRepNationalCode(meta.representative.national_code ?? "");
+            setRepMobile(meta.representative.mobile ?? "");
+            setRepPosition(meta.representative.position ?? "");
+        }
+
+        if (meta.vip_requested !== undefined) {
+            setVipRequested(Boolean(meta.vip_requested));
+        }
+
+        setUploadedGazettePath(meta.documents?.official_gazette_path ?? null);
+        setUploadedChangesPath(meta.documents?.latest_changes_path ?? null);
+        setUploadedIntroPath(meta.documents?.intro_letter_path ?? null);
+    }, [corporateRecord]);
+
     async function handleInquiry(): Promise<void> {
+        if (isLocked) {
+            return;
+        }
         setErrorMessage(null);
         setSuccessMessage(null);
         setInquiring(true);
@@ -81,6 +239,9 @@ export function PrmCorporateVerificationPanel({
 
     async function handleSubmit(event: React.FormEvent): Promise<void> {
         event.preventDefault();
+        if (isLocked) {
+            return;
+        }
         setErrorMessage(null);
         setSuccessMessage(null);
         setSubmitting(true);
@@ -142,11 +303,26 @@ export function PrmCorporateVerificationPanel({
                 <div>
                     <h3 className="text-lg font-bold text-slate-900">احراز هویت حقوقی و شرکتی</h3>
                     <p className="text-sm text-slate-600">
-                        ابتدا شناسه ملی ۱۱ رقمی شرکت را وارد و استعلام بگیرید، سپس اطلاعات تکمیلی و مدارک را ثبت کنید.
+                        {isLocked
+                            ? "اطلاعات احراز هویت شرکتی شما ثبت شده است و در حال حاضر فقط قابل مشاهده می‌باشد."
+                            : "ابتدا شناسه ملی ۱۱ رقمی شرکت را وارد و استعلام بگیرید، سپس اطلاعات تکمیلی و مدارک را ثبت کنید."}
                     </p>
                 </div>
-                {overview?.status && <PrmVerificationBadge status={overview.status} />}
+                <PrmVerificationBadge status={corporateStatus} scope="corporate" />
             </div>
+
+            {isLocked && (
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 text-sm text-amber-800">
+                    درخواست احراز هویت شرکتی شما ثبت شده است. تا زمانی که درخواست تایید شده یا در صف بررسی باشد، امکان ویرایش اطلاعات وجود ندارد.
+                </div>
+            )}
+
+            {corporateStatus === "rejected" && (
+                <div className="rounded-2xl border border-red-200 bg-red-50/80 p-4 text-sm text-red-700">
+                    <p className="font-semibold">درخواست احراز هویت شرکتی شما رد شده است. می‌توانید اطلاعات را اصلاح و مجدداً ارسال کنید.</p>
+                    {rejectionReason && <p className="mt-1">دلیل رد: {rejectionReason}</p>}
+                </div>
+            )}
 
             {errorMessage && (
                 <div className="rounded-2xl border border-red-200 bg-red-50/80 p-4 text-sm text-red-700">
@@ -170,16 +346,19 @@ export function PrmCorporateVerificationPanel({
                         onChange={(e) => setNationalId(e.target.value)}
                         placeholder="شناسه ملی ۱۱ رقمی (مثلاً 14007650912)"
                         className="prm-glass-input"
+                        disabled={isLocked}
                         required
                     />
-                    <button
-                        type="button"
-                        onClick={handleInquiry}
-                        disabled={inquiring || nationalId.trim().length !== 11}
-                        className="prm-btn-primary shrink-0"
-                    >
-                        {inquiring ? "در حال استعلام..." : "استعلام اطلاعات شرکت"}
-                    </button>
+                    {!isLocked && (
+                        <button
+                            type="button"
+                            onClick={handleInquiry}
+                            disabled={inquiring || nationalId.trim().length !== 11}
+                            className="prm-btn-primary shrink-0"
+                        >
+                            {inquiring ? "در حال استعلام..." : "استعلام اطلاعات شرکت"}
+                        </button>
+                    )}
                 </div>
                 {isActiveCompany === false && (
                     <p className="text-sm font-medium text-amber-700">
@@ -195,6 +374,7 @@ export function PrmCorporateVerificationPanel({
                     onChange={(e) => setCompanyName(e.target.value)}
                     placeholder="نام رسمی شرکت"
                     className="prm-glass-input"
+                    disabled={isLocked}
                     required
                 />
                 <input
@@ -203,6 +383,7 @@ export function PrmCorporateVerificationPanel({
                     onChange={(e) => setCompanyType(e.target.value)}
                     placeholder="نوع شخصیت حقوقی (سهامی خاص، مسئولیت محدود...)"
                     className="prm-glass-input"
+                    disabled={isLocked}
                 />
                 <input
                     type="text"
@@ -210,6 +391,7 @@ export function PrmCorporateVerificationPanel({
                     onChange={(e) => setRegisterNumber(e.target.value)}
                     placeholder="شماره ثبت"
                     className="prm-glass-input"
+                    disabled={isLocked}
                     required
                 />
                 <input
@@ -218,6 +400,7 @@ export function PrmCorporateVerificationPanel({
                     onChange={(e) => setRegisterDate(e.target.value)}
                     placeholder="تاریخ ثبت (مثلاً 1400/01/01)"
                     className="prm-glass-input"
+                    disabled={isLocked}
                 />
                 <input
                     type="text"
@@ -226,19 +409,21 @@ export function PrmCorporateVerificationPanel({
                     onChange={(e) => setEconomicCode(e.target.value)}
                     placeholder="کد اقتصادی ۱۲ رقمی"
                     className="prm-glass-input"
+                    disabled={isLocked}
                     required
                 />
                 <select
                     value={businessRole}
                     onChange={(e) => setBusinessRole(e.target.value)}
                     className="prm-glass-input"
+                    disabled={isLocked}
                 >
                     <option value="exporter">صادرکننده</option>
                     <option value="importer">واردکننده</option>
                     <option value="manufacturer">تولیدکننده</option>
                     <option value="merchant">بازرگان</option>
                     <option value="broker">کارگزار</option>
-                    <option value="customs_clearance">ترخیص‌کار</option>
+                    <option value="customs_clearance">ترخیصکار</option>
                     <option value="logistics_agent">نماینده لجستیک</option>
                 </select>
                 <input
@@ -247,6 +432,7 @@ export function PrmCorporateVerificationPanel({
                     onChange={(e) => setProvince(e.target.value)}
                     placeholder="استان"
                     className="prm-glass-input"
+                    disabled={isLocked}
                     required
                 />
                 <input
@@ -255,6 +441,7 @@ export function PrmCorporateVerificationPanel({
                     onChange={(e) => setCity(e.target.value)}
                     placeholder="شهر"
                     className="prm-glass-input"
+                    disabled={isLocked}
                     required
                 />
                 <input
@@ -264,6 +451,7 @@ export function PrmCorporateVerificationPanel({
                     onChange={(e) => setPostalCode(e.target.value)}
                     placeholder="کد پستی ۱۰ رقمی"
                     className="prm-glass-input"
+                    disabled={isLocked}
                     required
                 />
                 <input
@@ -272,6 +460,7 @@ export function PrmCorporateVerificationPanel({
                     onChange={(e) => setCompanyPhone(e.target.value)}
                     placeholder="تلفن ثابت شرکت"
                     className="prm-glass-input"
+                    disabled={isLocked}
                     required
                 />
                 <input
@@ -280,14 +469,16 @@ export function PrmCorporateVerificationPanel({
                     onChange={(e) => setCompanyEmail(e.target.value)}
                     placeholder="ایمیل رسمی شرکت"
                     className="prm-glass-input"
+                    disabled={isLocked}
                     required
                 />
                 <input
                     type="url"
                     value={website}
                     onChange={(e) => setWebsite(e.target.value)}
-                    placeholder="وب‌سایت (اختیاری)"
+                    placeholder="وبسایت (اختیاری)"
                     className="prm-glass-input"
+                    disabled={isLocked}
                 />
                 <textarea
                     value={address}
@@ -295,6 +486,7 @@ export function PrmCorporateVerificationPanel({
                     placeholder="نشانی کامل قانونی شرکت"
                     className="prm-glass-input md:col-span-2"
                     rows={2}
+                    disabled={isLocked}
                     required
                 />
             </div>
@@ -307,6 +499,7 @@ export function PrmCorporateVerificationPanel({
                     onChange={(e) => setCeoFirstName(e.target.value)}
                     placeholder="نام مدیرعامل"
                     className="prm-glass-input"
+                    disabled={isLocked}
                     required
                 />
                 <input
@@ -315,6 +508,7 @@ export function PrmCorporateVerificationPanel({
                     onChange={(e) => setCeoLastName(e.target.value)}
                     placeholder="نام خانوادگی مدیرعامل"
                     className="prm-glass-input"
+                    disabled={isLocked}
                     required
                 />
                 <input
@@ -324,6 +518,7 @@ export function PrmCorporateVerificationPanel({
                     onChange={(e) => setCeoNationalCode(e.target.value)}
                     placeholder="کد ملی مدیرعامل"
                     className="prm-glass-input"
+                    disabled={isLocked}
                     required
                 />
                 <input
@@ -333,6 +528,7 @@ export function PrmCorporateVerificationPanel({
                     onChange={(e) => setCeoMobile(e.target.value)}
                     placeholder="موبایل مدیرعامل (09...)"
                     className="prm-glass-input"
+                    disabled={isLocked}
                     required
                 />
             </div>
@@ -343,6 +539,7 @@ export function PrmCorporateVerificationPanel({
                         type="checkbox"
                         checked={hasRepresentative}
                         onChange={(e) => setHasRepresentative(e.target.checked)}
+                        disabled={isLocked}
                     />
                     نماینده قانونی / بازرگانی شرکت شخص دیگری است (ثبت خودکار کاربر نماینده)
                 </label>
@@ -355,6 +552,7 @@ export function PrmCorporateVerificationPanel({
                             onChange={(e) => setRepFirstName(e.target.value)}
                             placeholder="نام نماینده"
                             className="prm-glass-input"
+                            disabled={isLocked}
                             required
                         />
                         <input
@@ -363,6 +561,7 @@ export function PrmCorporateVerificationPanel({
                             onChange={(e) => setRepLastName(e.target.value)}
                             placeholder="نام خانوادگی نماینده"
                             className="prm-glass-input"
+                            disabled={isLocked}
                             required
                         />
                         <input
@@ -372,6 +571,7 @@ export function PrmCorporateVerificationPanel({
                             onChange={(e) => setRepNationalCode(e.target.value)}
                             placeholder="کد ملی نماینده"
                             className="prm-glass-input"
+                            disabled={isLocked}
                             required
                         />
                         <input
@@ -381,6 +581,7 @@ export function PrmCorporateVerificationPanel({
                             onChange={(e) => setRepMobile(e.target.value)}
                             placeholder="شماره موبایل نماینده (09...)"
                             className="prm-glass-input"
+                            disabled={isLocked}
                             required
                         />
                         <input
@@ -389,6 +590,7 @@ export function PrmCorporateVerificationPanel({
                             onChange={(e) => setRepPosition(e.target.value)}
                             placeholder="سمت نماینده در شرکت"
                             className="prm-glass-input md:col-span-2"
+                            disabled={isLocked}
                             required
                         />
                     </div>
@@ -398,30 +600,51 @@ export function PrmCorporateVerificationPanel({
             <div className="prm-glass-card grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div>
                     <label className="mb-1 block text-xs font-medium text-slate-700">روزنامه رسمی تاسیس</label>
-                    <input
-                        type="file"
-                        accept=".pdf,image/*"
-                        onChange={(e) => setGazetteFile(e.target.files?.[0] ?? null)}
-                        className="prm-glass-input"
-                    />
+                    {uploadedGazettePath && (
+                        <p className="mb-1 text-xs font-medium text-emerald-700">
+                            فایل بارگذاری شده: {uploadedGazettePath.split("/").pop()}
+                        </p>
+                    )}
+                    {!isLocked && (
+                        <input
+                            type="file"
+                            accept=".pdf,image/*"
+                            onChange={(e) => setGazetteFile(e.target.files?.[0] ?? null)}
+                            className="prm-glass-input"
+                        />
+                    )}
                 </div>
                 <div>
                     <label className="mb-1 block text-xs font-medium text-slate-700">آخرین آگهی تغییرات</label>
-                    <input
-                        type="file"
-                        accept=".pdf,image/*"
-                        onChange={(e) => setChangesFile(e.target.files?.[0] ?? null)}
-                        className="prm-glass-input"
-                    />
+                    {uploadedChangesPath && (
+                        <p className="mb-1 text-xs font-medium text-emerald-700">
+                            فایل بارگذاری شده: {uploadedChangesPath.split("/").pop()}
+                        </p>
+                    )}
+                    {!isLocked && (
+                        <input
+                            type="file"
+                            accept=".pdf,image/*"
+                            onChange={(e) => setChangesFile(e.target.files?.[0] ?? null)}
+                            className="prm-glass-input"
+                        />
+                    )}
                 </div>
                 <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">معرفی‌نامه رسمی نماینده</label>
-                    <input
-                        type="file"
-                        accept=".pdf,image/*"
-                        onChange={(e) => setIntroFile(e.target.files?.[0] ?? null)}
-                        className="prm-glass-input"
-                    />
+                    <label className="mb-1 block text-xs font-medium text-slate-700">معرفینامه رسمی نماینده</label>
+                    {uploadedIntroPath && (
+                        <p className="mb-1 text-xs font-medium text-emerald-700">
+                            فایل بارگذاری شده: {uploadedIntroPath.split("/").pop()}
+                        </p>
+                    )}
+                    {!isLocked && (
+                        <input
+                            type="file"
+                            accept=".pdf,image/*"
+                            onChange={(e) => setIntroFile(e.target.files?.[0] ?? null)}
+                            className="prm-glass-input"
+                        />
+                    )}
                 </div>
             </div>
 
@@ -431,12 +654,15 @@ export function PrmCorporateVerificationPanel({
                         type="checkbox"
                         checked={vipRequested}
                         onChange={(e) => setVipRequested(e.target.checked)}
+                        disabled={isLocked}
                     />
-                    درخواست نشان ویژه شرکت‌های VIP آتریانا
+                    درخواست نشان ویژه شرکتهای VIP آتریانا
                 </label>
-                <button type="submit" disabled={submitting} className="prm-btn-primary">
-                    {submitting ? "در حال ارسال..." : "ثبت نهایی و ارسال برای تایید"}
-                </button>
+                {!isLocked && (
+                    <button type="submit" disabled={submitting} className="prm-btn-primary">
+                        {submitting ? "در حال ارسال..." : "ثبت نهایی و ارسال برای تایید"}
+                    </button>
+                )}
             </div>
         </form>
     );
