@@ -5,7 +5,11 @@ import {
     prmInquireCorporateByNationalId,
     prmSubmitCorporateVerification,
 } from "@/lib/prm-verification/prm-corporate-verification-api";
-import { PrmVerificationOverview } from "@/types/prm-verification";
+import {
+    PrmCorporateVerificationData,
+    PrmCorporateVerificationMetadata,
+    PrmVerificationOverview,
+} from "@/types/prm-verification";
 import { PrmVerificationBadge } from "../prm-verification-badge";
 
 interface PrmCorporateVerificationPanelProps {
@@ -15,65 +19,19 @@ interface PrmCorporateVerificationPanelProps {
     onSuccess: (overview: PrmVerificationOverview) => void;
 }
 
-interface PrmCorporateMetadata {
-    company_name?: string;
-    company_type?: string | null;
-    national_id?: string;
-    register_number?: string;
-    register_date?: string | null;
-    economic_code?: string;
-    province?: string;
-    city?: string;
-    company_phone?: string;
-    company_email?: string;
-    website?: string | null;
-    ceo?: {
-        first_name?: string;
-        last_name?: string;
-        national_code?: string;
-        mobile?: string;
-    };
-    has_representative?: boolean;
-    representative?: {
-        first_name?: string | null;
-        last_name?: string | null;
-        national_code?: string | null;
-        mobile?: string | null;
-        position?: string | null;
-    } | null;
-    documents?: {
-        official_gazette_path?: string | null;
-        latest_changes_path?: string | null;
-        intro_letter_path?: string | null;
-    };
-    vip_requested?: boolean;
-}
-
 export function PrmCorporateVerificationPanel({
     token,
     initialNationalId = "",
     overview,
     onSuccess,
 }: PrmCorporateVerificationPanelProps): React.ReactNode {
-    const corporateRecord = useMemo(() => {
-        const raw = overview as unknown as Record<string, unknown> | null | undefined;
-        if (!raw) {
-            return null;
-        }
-        const nested = raw.corporate as Record<string, unknown> | undefined;
-        if (nested && typeof nested === "object") {
-            return nested;
-        }
-        if (raw.scope === "corporate") {
-            return raw;
-        }
-        return null;
+    const corporateRecord = useMemo<PrmCorporateVerificationData | null>(() => {
+        return overview?.scopes?.corporate ?? null;
     }, [overview]);
 
     const corporateStatus = useMemo(() => {
-        const status = corporateRecord?.status ?? overview?.status ?? "unverified";
-        return String(status) as PrmVerificationOverview["status"];
-    }, [corporateRecord, overview]);
+        return corporateRecord?.status ?? "unverified";
+    }, [corporateRecord]);
 
     const isLocked = useMemo(() => {
         return (
@@ -84,9 +42,9 @@ export function PrmCorporateVerificationPanel({
     }, [corporateStatus]);
 
     const rejectionReason = useMemo(() => {
-        const reason = corporateRecord?.rejection_reason ?? (overview as unknown as Record<string, unknown> | null)?.rejection_reason;
+        const reason = corporateRecord?.rejection_reason;
         return typeof reason === "string" && reason.trim().length > 0 ? reason : null;
-    }, [corporateRecord, overview]);
+    }, [corporateRecord]);
 
     const [nationalId, setNationalId] = useState(initialNationalId);
     const [companyName, setCompanyName] = useState("");
@@ -120,6 +78,9 @@ export function PrmCorporateVerificationPanel({
     const [uploadedGazettePath, setUploadedGazettePath] = useState<string | null>(null);
     const [uploadedChangesPath, setUploadedChangesPath] = useState<string | null>(null);
     const [uploadedIntroPath, setUploadedIntroPath] = useState<string | null>(null);
+    const [uploadedGazetteUrl, setUploadedGazetteUrl] = useState<string | null>(null);
+    const [uploadedChangesUrl, setUploadedChangesUrl] = useState<string | null>(null);
+    const [uploadedIntroUrl, setUploadedIntroUrl] = useState<string | null>(null);
     const [inquiring, setInquiring] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -130,7 +91,7 @@ export function PrmCorporateVerificationPanel({
             return;
         }
 
-        const meta = (corporateRecord.metadata ?? {}) as PrmCorporateMetadata;
+        const meta = (corporateRecord.metadata ?? {}) as PrmCorporateVerificationMetadata;
 
         if (meta.national_id) {
             setNationalId(meta.national_id);
@@ -208,6 +169,10 @@ export function PrmCorporateVerificationPanel({
         setUploadedGazettePath(meta.documents?.official_gazette_path ?? null);
         setUploadedChangesPath(meta.documents?.latest_changes_path ?? null);
         setUploadedIntroPath(meta.documents?.intro_letter_path ?? null);
+
+        setUploadedGazetteUrl(corporateRecord.documents?.official_gazette_url ?? null);
+        setUploadedChangesUrl(corporateRecord.documents?.latest_changes_url ?? null);
+        setUploadedIntroUrl(corporateRecord.documents?.intro_letter_url ?? null);
     }, [corporateRecord]);
 
     async function handleInquiry(): Promise<void> {
@@ -304,7 +269,7 @@ export function PrmCorporateVerificationPanel({
                     <h3 className="text-lg font-bold text-slate-900">احراز هویت حقوقی و شرکتی</h3>
                     <p className="text-sm text-slate-600">
                         {isLocked
-                            ? "اطلاعات احراز هویت شرکتی شما ثبت شده است و در حال حاضر فقط قابل مشاهده می‌باشد."
+                            ? "اطلاعات احراز هویت شرکتی شما ثبت شده است و در حال حاضر فقط قابل مشاهده میباشد."
                             : "ابتدا شناسه ملی ۱۱ رقمی شرکت را وارد و استعلام بگیرید، سپس اطلاعات تکمیلی و مدارک را ثبت کنید."}
                     </p>
                 </div>
@@ -319,7 +284,7 @@ export function PrmCorporateVerificationPanel({
 
             {corporateStatus === "rejected" && (
                 <div className="rounded-2xl border border-red-200 bg-red-50/80 p-4 text-sm text-red-700">
-                    <p className="font-semibold">درخواست احراز هویت شرکتی شما رد شده است. می‌توانید اطلاعات را اصلاح و مجدداً ارسال کنید.</p>
+                    <p className="font-semibold">درخواست احراز هویت شرکتی شما رد شده است. میتوانید اطلاعات را اصلاح و مجدداً ارسال کنید.</p>
                     {rejectionReason && <p className="mt-1">دلیل رد: {rejectionReason}</p>}
                 </div>
             )}
@@ -601,9 +566,19 @@ export function PrmCorporateVerificationPanel({
                 <div>
                     <label className="mb-1 block text-xs font-medium text-slate-700">روزنامه رسمی تاسیس</label>
                     {uploadedGazettePath && (
-                        <p className="mb-1 text-xs font-medium text-emerald-700">
-                            فایل بارگذاری شده: {uploadedGazettePath.split("/").pop()}
-                        </p>
+                        <div className="mb-2 text-xs font-medium text-emerald-700">
+                            <span>فایل بارگذاری شده: {uploadedGazettePath.split("/").pop()}</span>
+                            {uploadedGazetteUrl && (
+                                <a
+                                    href={uploadedGazetteUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="mr-2 underline text-amber-600 hover:text-amber-700"
+                                >
+                                    مشاهده فایل
+                                </a>
+                            )}
+                        </div>
                     )}
                     {!isLocked && (
                         <input
@@ -617,9 +592,19 @@ export function PrmCorporateVerificationPanel({
                 <div>
                     <label className="mb-1 block text-xs font-medium text-slate-700">آخرین آگهی تغییرات</label>
                     {uploadedChangesPath && (
-                        <p className="mb-1 text-xs font-medium text-emerald-700">
-                            فایل بارگذاری شده: {uploadedChangesPath.split("/").pop()}
-                        </p>
+                        <div className="mb-2 text-xs font-medium text-emerald-700">
+                            <span>فایل بارگذاری شده: {uploadedChangesPath.split("/").pop()}</span>
+                            {uploadedChangesUrl && (
+                                <a
+                                    href={uploadedChangesUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="mr-2 underline text-amber-600 hover:text-amber-700"
+                                >
+                                    مشاهده فایل
+                                </a>
+                            )}
+                        </div>
                     )}
                     {!isLocked && (
                         <input
@@ -633,9 +618,19 @@ export function PrmCorporateVerificationPanel({
                 <div>
                     <label className="mb-1 block text-xs font-medium text-slate-700">معرفینامه رسمی نماینده</label>
                     {uploadedIntroPath && (
-                        <p className="mb-1 text-xs font-medium text-emerald-700">
-                            فایل بارگذاری شده: {uploadedIntroPath.split("/").pop()}
-                        </p>
+                        <div className="mb-2 text-xs font-medium text-emerald-700">
+                            <span>فایل بارگذاری شده: {uploadedIntroPath.split("/").pop()}</span>
+                            {uploadedIntroUrl && (
+                                <a
+                                    href={uploadedIntroUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="mr-2 underline text-amber-600 hover:text-amber-700"
+                                >
+                                    مشاهده فایل
+                                </a>
+                            )}
+                        </div>
                     )}
                     {!isLocked && (
                         <input

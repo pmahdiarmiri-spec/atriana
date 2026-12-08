@@ -80,7 +80,8 @@ export function PrmVerificationView({
         );
     }
 
-    const currentStatus = prmOverview?.overall_status ?? "unverified";
+    const personalStatus = prmOverview?.scopes?.personal?.status ?? "unverified";
+    const corporateStatus = prmOverview?.scopes?.corporate?.status ?? "unverified";
 
     return (
         <section id="prm-verification-section" className="prm-verification-container">
@@ -91,7 +92,10 @@ export function PrmVerificationView({
                         برای استفاده کامل از امکانات تجاری و دریافت نشان اعتبار، احراز هویت خود را تکمیل کنید.
                     </p>
                 </div>
-                <PrmVerificationBadge status={currentStatus} />
+                <div className="flex flex-wrap items-center gap-2">
+                    <PrmVerificationBadge status={personalStatus} scope="personal" />
+                    <PrmVerificationBadge status={corporateStatus} scope="corporate" />
+                </div>
             </div>
 
             {prmError && (

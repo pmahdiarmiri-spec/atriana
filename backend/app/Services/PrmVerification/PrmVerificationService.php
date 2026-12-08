@@ -30,10 +30,20 @@ class PrmVerificationService
         $organizational = $verifications->get(PrmVerificationScope::ORGANIZATIONAL->value);
 
         $personalStatus = $personal?->status ?? PrmVerificationStatus::UNVERIFIED;
+        $corporateStatus = $corporate?->status ?? PrmVerificationStatus::UNVERIFIED;
+
+        $corporateDocs = is_array($corporate?->metadata['documents'] ?? null)
+            ? $corporate->metadata['documents']
+            : [];
+
+        $gazettePath = $corporateDocs['official_gazette_path'] ?? null;
+        $changesPath = $corporateDocs['latest_changes_path'] ?? null;
+        $introPath = $corporateDocs['intro_letter_path'] ?? null;
 
         return [
             'overall_status' => $personalStatus->value,
-            'is_vip' => $personalStatus === PrmVerificationStatus::VIP_VERIFIED,
+            'is_vip' => $personalStatus === PrmVerificationStatus::VIP_VERIFIED
+                || $corporateStatus === PrmVerificationStatus::VIP_VERIFIED,
             'mobile' => $user->mobile,
             'mobile_verified' => filled($user->mobile) && filled($user->mobile_verified_at),
             'scopes' => [
@@ -58,8 +68,30 @@ class PrmVerificationService
                 ],
                 'corporate' => [
                     'scope' => PrmVerificationScope::CORPORATE->value,
-                    'status' => ($corporate?->status ?? PrmVerificationStatus::UNVERIFIED)->value,
-                    'is_available' => false,
+                    'status' => $corporateStatus->value,
+                    'is_vip' => $corporateStatus === PrmVerificationStatus::VIP_VERIFIED,
+                    'is_available' => true,
+                    'business_role' => $corporate?->business_role?->value,
+                    'first_name' => $corporate?->first_name,
+                    'last_name' => $corporate?->last_name,
+                    'national_code' => $corporate?->national_code,
+                    'postal_code' => $corporate?->postal_code,
+                    'address' => $corporate?->address,
+                    'rejection_reason' => $corporate?->rejection_reason,
+                    'submitted_at' => $corporate?->submitted_at?->toIso8601String(),
+                    'reviewed_at' => $corporate?->reviewed_at?->toIso8601String(),
+                    'metadata' => $corporate?->metadata,
+                    'documents' => [
+                        'official_gazette_url' => filled($gazettePath)
+                            ? Storage::disk('public')->url($gazettePath)
+                            : null,
+                        'latest_changes_url' => filled($changesPath)
+                            ? Storage::disk('public')->url($changesPath)
+                            : null,
+                        'intro_letter_url' => filled($introPath)
+                            ? Storage::disk('public')->url($introPath)
+                            : null,
+                    ],
                 ],
                 'organizational' => [
                     'scope' => PrmVerificationScope::ORGANIZATIONAL->value,
@@ -92,7 +124,7 @@ class PrmVerificationService
 
         if (! $isMatched) {
             throw ValidationException::withMessages([
-                'national_code' => ['کد ملی وارد شده با شماره موبایل ثبت‌شده مطابقت ندارد. شماره موبایل حتماً باید به نام صاحب کد ملی باشد.'],
+                'national_code' => ['کد ملی وارد شده با شماره موبایل ثبتشده مطابقت ندارد. شماره موبایل حتماً باید به نام صاحب کد ملی باشد.'],
             ]);
         }
 
