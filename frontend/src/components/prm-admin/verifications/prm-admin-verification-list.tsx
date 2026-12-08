@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Eye, Search } from "lucide-react";
+import { Building2, Crown, Eye, Search, User } from "lucide-react";
 import { PrmAdminVerificationItem } from "@/types/prm-admin/prm-admin-verification";
 import { prmAdminGetVerifications } from "@/lib/prm-admin/prm-admin-api";
 import { PrmAdminVerificationReviewModal } from "./prm-admin-verification-review-modal";
+import { PrmAdminCorporateVerificationModal } from "./corporate/prm-admin-corporate-verification-modal";
 
 const prmStatusBadgeMap: Record<string, { label: string; className: string }> = {
     pending: {
@@ -34,6 +35,7 @@ export const PrmAdminVerificationList: React.FC = () => {
     const [items, setItems] = useState<PrmAdminVerificationItem[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [statusFilter, setStatusFilter] = useState<string>("");
+    const [scopeFilter, setScopeFilter] = useState<string>("");
     const [search, setSearch] = useState<string>("");
     const [selectedItem, setSelectedItem] =
         useState<PrmAdminVerificationItem | null>(null);
@@ -44,6 +46,7 @@ export const PrmAdminVerificationList: React.FC = () => {
             try {
                 const res = await prmAdminGetVerifications(authToken, {
                     status: statusFilter || undefined,
+                    scope: scopeFilter || undefined,
                     search: search.trim() || undefined,
                 });
                 setItems(res.data.data);
@@ -53,7 +56,7 @@ export const PrmAdminVerificationList: React.FC = () => {
                 setLoading(false);
             }
         },
-        [statusFilter, search],
+        [statusFilter, scopeFilter, search],
     );
 
     useEffect(() => {
@@ -75,10 +78,10 @@ export const PrmAdminVerificationList: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h2 className="text-lg font-bold text-slate-100">
-                        مدیریت احراز هویت کاربران
+                        مدیریت احراز هویت کاربران و شرکت‌ها
                     </h2>
                     <p className="text-xs text-slate-400 mt-1">
-                        بررسی مدارک، تایید پایه، ارتقای مستقیم به VIP یا رد درخواست‌ها
+                        بررسی مدارک حقیقی و حقوقی، تایید پایه، ارتقای مستقیم به VIP یا رد درخواست‌ها
                     </p>
                 </div>
 
@@ -89,10 +92,20 @@ export const PrmAdminVerificationList: React.FC = () => {
                             type="text"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            placeholder="جستجو نام، کد ملی، موبایل..."
+                            placeholder="جستجو نام، شرکت، شناسه/کد ملی، موبایل..."
                             className="pr-9 pl-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-slate-100 outline-none focus:border-amber-500/40"
                         />
                     </div>
+
+                    <select
+                        value={scopeFilter}
+                        onChange={(e) => setScopeFilter(e.target.value)}
+                        className="px-3 py-2 rounded-xl bg-slate-900 border border-white/10 text-xs text-slate-100 outline-none focus:border-amber-500/40"
+                    >
+                        <option value="">همه نوع‌ها</option>
+                        <option value="personal">شخصی (حقیقی)</option>
+                        <option value="corporate">شرکتی (حقوقی)</option>
+                    </select>
 
                     <select
                         value={statusFilter}
@@ -113,8 +126,9 @@ export const PrmAdminVerificationList: React.FC = () => {
                     <table className="w-full text-right text-xs">
                         <thead className="bg-white/[0.04] text-slate-300 border-b border-white/10">
                             <tr>
-                                <th className="px-4 py-3">نام و نام خانوادگی</th>
-                                <th className="px-4 py-3">کد ملی</th>
+                                <th className="px-4 py-3">نوع</th>
+                                <th className="px-4 py-3">نام / نام شرکت</th>
+                                <th className="px-4 py-3">کد ملی / شناسه ملی</th>
                                 <th className="px-4 py-3">موبایل</th>
                                 <th className="px-4 py-3">نقش تجاری</th>
                                 <th className="px-4 py-3">وضعیت</th>
@@ -124,13 +138,13 @@ export const PrmAdminVerificationList: React.FC = () => {
                         <tbody className="divide-y divide-white/5">
                             {loading ? (
                                 <tr>
-                                    <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                                    <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
                                         در حال بارگذاری...
                                     </td>
                                 </tr>
                             ) : items.length === 0 ? (
                                 <tr>
-                                    <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                                    <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
                                         موردی یافت نشد.
                                     </td>
                                 </tr>
@@ -139,14 +153,44 @@ export const PrmAdminVerificationList: React.FC = () => {
                                     const badge =
                                         prmStatusBadgeMap[item.status] ??
                                         prmStatusBadgeMap.unverified;
+                                    const isCorporate = item.scope === "corporate";
 
                                     return (
                                         <tr key={item.id} className="hover:bg-white/[0.02]">
+                                            <td className="px-4 py-3">
+                                                {isCorporate ? (
+                                                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/10 text-amber-300 border border-amber-500/25 text-[11px]">
+                                                        <Building2 className="w-3 h-3" />
+                                                        شرکتی
+                                                    </span>
+                                                ) : (
+                                                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-500/15 text-slate-300 border border-slate-500/25 text-[11px]">
+                                                        <User className="w-3 h-3" />
+                                                        شخصی
+                                                    </span>
+                                                )}
+                                            </td>
                                             <td className="px-4 py-3 font-medium text-slate-100">
-                                                {item.first_name} {item.last_name}
+                                                {isCorporate ? (
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span>
+                                                            {item.metadata?.company_name ??
+                                                                `${item.first_name ?? ""} ${item.last_name ?? ""}`}
+                                                        </span>
+                                                        {item.metadata?.vip_requested && (
+                                                            <Crown className="w-3.5 h-3.5 text-amber-400" />
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <span>
+                                                        {item.first_name} {item.last_name}
+                                                    </span>
+                                                )}
                                             </td>
                                             <td className="px-4 py-3 font-mono text-slate-300">
-                                                {item.national_code ?? "-"}
+                                                {isCorporate
+                                                    ? item.metadata?.national_id ?? "-"
+                                                    : item.national_code ?? "-"}
                                             </td>
                                             <td className="px-4 py-3 font-mono text-slate-300">
                                                 {item.user?.mobile ?? "-"}
@@ -180,7 +224,16 @@ export const PrmAdminVerificationList: React.FC = () => {
                 </div>
             </div>
 
-            {selectedItem && token && (
+            {selectedItem && token && selectedItem.scope === "corporate" && (
+                <PrmAdminCorporateVerificationModal
+                    token={token}
+                    item={selectedItem}
+                    onClose={() => setSelectedItem(null)}
+                    onReviewed={handleReviewed}
+                />
+            )}
+
+            {selectedItem && token && selectedItem.scope !== "corporate" && (
                 <PrmAdminVerificationReviewModal
                     token={token}
                     item={selectedItem}

@@ -2,6 +2,7 @@
 
 namespace App\Services\PrmAdmin\Verification;
 
+use App\Enums\PrmVerification\PrmVerificationScope;
 use App\Enums\PrmVerification\PrmVerificationStatus;
 use App\Models\PrmAdminAuditLog;
 use App\Models\PrmVerification\PrmUserVerification;
@@ -39,6 +40,8 @@ class PrmAdminVerificationService
                 $q->where('first_name', 'like', "%{$search}%")
                     ->orWhere('last_name', 'like', "%{$search}%")
                     ->orWhere('national_code', 'like', "%{$search}%")
+                    ->orWhere('metadata->company_name', 'like', "%{$search}%")
+                    ->orWhere('metadata->national_id', 'like', "%{$search}%")
                     ->orWhereHas('user', function ($uq) use ($search) {
                         $uq->where('mobile', 'like', "%{$search}%")
                             ->orWhere('email', 'like', "%{$search}%");
@@ -126,6 +129,23 @@ class PrmAdminVerificationService
 
     protected function formatVerification(PrmUserVerification $item): array
     {
+        $metadata = $item->metadata;
+
+        if ($item->scope === PrmVerificationScope::CORPORATE && is_array($metadata)) {
+            $documents = $metadata['documents'] ?? [];
+            $metadata['documents'] = [
+                'official_gazette_url' => !empty($documents['official_gazette_path'])
+                    ? Storage::disk('public')->url($documents['official_gazette_path'])
+                    : null,
+                'latest_changes_url' => !empty($documents['latest_changes_path'])
+                    ? Storage::disk('public')->url($documents['latest_changes_path'])
+                    : null,
+                'intro_letter_url' => !empty($documents['intro_letter_path'])
+                    ? Storage::disk('public')->url($documents['intro_letter_path'])
+                    : null,
+            ];
+        }
+
         return [
             'id' => $item->id,
             'user_id' => $item->user_id,
@@ -142,6 +162,7 @@ class PrmAdminVerificationService
             'national_card_front_url' => $item->national_card_front_path
                 ? Storage::disk('public')->url($item->national_card_front_path)
                 : null,
+            'metadata' => $metadata,
             'rejection_reason' => $item->rejection_reason,
             'admin_notes' => $item->admin_notes,
             'submitted_at' => $item->submitted_at?->toIso8601String(),
