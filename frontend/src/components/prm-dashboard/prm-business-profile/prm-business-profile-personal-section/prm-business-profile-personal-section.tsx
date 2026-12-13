@@ -1,6 +1,7 @@
 "use client";
 
 import { ReactNode } from "react";
+import { PrmBusinessProfileAvatarUploader } from "../prm-business-profile-avatar-uploader/prm-business-profile-avatar-uploader";
 
 interface PrmBusinessProfilePersonalSectionProps {
     formData: any;
@@ -14,6 +15,11 @@ export function PrmBusinessProfilePersonalSection({
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <h3 className="prm-bp-section-title">۱. اطلاعات فردی و هویتی تجاری</h3>
+
+            <PrmBusinessProfileAvatarUploader
+                currentAvatarUrl={formData.avatar_url}
+                onFileSelected={(file) => onChange("avatar_file", file)}
+            />
 
             <div className="prm-bp-grid-2">
                 <div className="prm-bp-form-group">

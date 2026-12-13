@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\PrmAdmin\BusinessProfiles\PrmAdminBusinessProfileController;
 use App\Http\Controllers\Api\PrmAdmin\Companies\PrmAdminCompanyController;
 use App\Http\Controllers\Api\PrmAdmin\Companies\PrmAdminCompanyUpdateController;
 use App\Http\Controllers\Api\PrmAdmin\PrmAdminAuthController;
@@ -117,6 +118,12 @@ Route::prefix('v1/admin')->middleware(['auth:sanctum', PrmRequireAdminRoleMiddle
         Route::get('/', [PrmAdminVerificationController::class, 'index']);
         Route::get('/{verification}', [PrmAdminVerificationController::class, 'show']);
         Route::post('/{verification}/review', [PrmAdminVerificationController::class, 'review']);
+    });
+
+    Route::prefix('business-profiles')->group(function () {
+        Route::get('/', [PrmAdminBusinessProfileController::class, 'index']);
+        Route::get('/{profile}', [PrmAdminBusinessProfileController::class, 'show']);
+        Route::post('/{profile}/review', [PrmAdminBusinessProfileController::class, 'review']);
     });
 
     Route::middleware(PrmRequireSuperAdminMiddleware::class)->group(function () {

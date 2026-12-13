@@ -16,6 +16,7 @@ import {
     Headphones,
     ShieldQuestion,
     ShieldCheck,
+    Briefcase,
 } from 'lucide-react';
 import { PrmRole } from '@/types/prm-admin';
 
@@ -64,6 +65,12 @@ export const PrmAdminSidebar: React.FC<PrmAdminSidebarProps> = ({
             title: locale === 'fa' ? 'احراز هویت کاربران' : 'Verifications',
             href: `/${locale}/admin/verifications`,
             icon: ShieldCheck,
+            roles: ['super_admin', 'admin'],
+        },
+        {
+            title: locale === 'fa' ? 'نمایه‌های تجاری' : 'Business Profiles',
+            href: `/${locale}/admin/business-profiles`,
+            icon: Briefcase,
             roles: ['super_admin', 'admin'],
         },
         {
