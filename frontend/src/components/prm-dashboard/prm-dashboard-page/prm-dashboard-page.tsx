@@ -17,6 +17,7 @@ import { PrmAdvertisementsView } from "@/components/prm-dashboard/prm-advertisem
 import { PrmChatView } from "@/components/prm-dashboard/prm-chat/prm-chat-view";
 import { PrmMeetingsView } from "@/components/prm-dashboard/prm-meetings/prm-meetings-view";
 import { PrmVerificationView } from "@/components/prm-dashboard/prm-verification/prm-verification-view";
+import { PrmBusinessProfileView } from "@/components/prm-dashboard/prm-business-profile/prm-business-profile-view/prm-business-profile-view";
 import { PrmUserProfileData } from "@/lib/prm-settings/prm-settings-api";
 import { prmGetVerificationStatus } from "@/lib/prm-verification/prm-verification-api";
 import { PrmVerificationStatus } from "@/types/prm-verification";
@@ -73,6 +74,8 @@ export function PrmDashboardPage(): ReactNode {
             setPrmActiveMenu("messages" as PrmDashboardMenu);
         } else if (menuParam === "verification") {
             setPrmActiveMenu("verification");
+        } else if (menuParam === "business_profile") {
+            setPrmActiveMenu("business_profile");
         }
 
         setPrmIsLoading(false);
@@ -141,6 +144,11 @@ export function PrmDashboardPage(): ReactNode {
             return;
         }
 
+        if (id === "business_profile") {
+            setPrmActiveMenu("business_profile");
+            return;
+        }
+
         prmHandleOpenModal(title, description);
     };
 
@@ -191,7 +199,7 @@ export function PrmDashboardPage(): ReactNode {
         <div className="prm-dashboard-layout">
             <PrmDashboardSidebar
                 user={prmUser}
-                activeMenu={prmActiveMenu as PrmDashboardMenu}
+                activeMenu={prmActiveMenu}
                 onMenuSelect={setPrmActiveMenu}
                 onItemClick={prmHandleOpenModal}
                 onLogout={prmHandleLogout}
@@ -223,6 +231,13 @@ export function PrmDashboardPage(): ReactNode {
                         onVerificationUpdated={(overview) =>
                             setPrmVerificationStatus(overview.overall_status)
                         }
+                    />
+                )}
+
+                {prmActiveMenu === "business_profile" && (
+                    <PrmBusinessProfileView
+                        token={prmToken}
+                        onGoToVerification={() => setPrmActiveMenu("verification")}
                     />
                 )}
 

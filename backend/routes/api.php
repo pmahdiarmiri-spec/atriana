@@ -136,3 +136,4 @@ require __DIR__ . '/prm_chat.php';
 require __DIR__ . '/prm_chat_moderation.php';
 require __DIR__ . '/prm_Meeting.php';
 require __DIR__ . '/prm_verification.php';
+require __DIR__ . '/prm_business_profile.php';

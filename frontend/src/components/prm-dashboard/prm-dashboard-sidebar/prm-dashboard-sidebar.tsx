@@ -9,6 +9,7 @@ export type PrmDashboardMenu =
   | "dashboard"
   | "tradeflow"
   | "tariffs"
+  | "business_profile"
   | "settings"
   | "support"
   | "company"
@@ -17,8 +18,8 @@ export type PrmDashboardMenu =
 
 interface PrmDashboardSidebarProps {
   user: PrmUserProfileData | null;
-  activeMenu: PrmDashboardMenu;
-  onMenuSelect: (menu: PrmDashboardMenu) => void;
+  activeMenu: PrmDashboardMenu | "verification";
+  onMenuSelect: (menu: PrmDashboardMenu | "verification") => void;
   onItemClick: (title: string, description: string) => void;
   onLogout: () => void;
   isLoggingOut: boolean;
@@ -123,6 +124,20 @@ export function PrmDashboardSidebar({
             <line x1="8" y1="11" x2="14" y2="11" />
           </svg>
           <span>جستجوی کد تعرفه</span>
+        </button>
+
+        <button
+          type="button"
+          className={`prm-nav-item ${activeMenu === "business_profile" ? "prm-nav-item-active" : ""}`}
+          onClick={() => onMenuSelect("business_profile")}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          <span>پروفایل تجاری اشخاص</span>
         </button>
 
         <span className="prm-nav-group-label">{t("menu.sections.ai")}</span>

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\PrmAdmin\PrmUserRole;
 use App\Enums\PrmAuth\PrmTradeRole;
 use App\Enums\PrmVerification\PrmVerificationScope;
+use App\Models\PrmBusinessProfile\PrmBusinessProfile;
 use App\Models\PrmVerification\PrmUserVerification;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -140,5 +141,10 @@ class User extends Authenticatable
     {
         return $this->hasOne(PrmUserVerification::class)
             ->where('scope', PrmVerificationScope::PERSONAL->value);
+    }
+
+    public function businessProfile(): HasOne
+    {
+        return $this->hasOne(PrmBusinessProfile::class);
     }
 }
