@@ -2,27 +2,13 @@
 
 import { ReactNode, useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import axios from "axios";
 import styles from "./prm-admin-business-profile-list.module.css";
+import { prmGetAdminBusinessProfiles } from "@/lib/prm-admin/business-profiles/prm-admin-business-profiles-api";
+import { PrmBusinessProfileData, PrmBusinessProfileStatus } from "@/types/prm-business-profile";
 
 interface PrmAdminBusinessProfileListProps {
     token: string;
     locale: string;
-}
-
-interface PrmBusinessProfileItem {
-    id: number | string;
-    user?: {
-        name?: string;
-        phone?: string;
-        avatar?: string;
-    };
-    passport_name?: string;
-    headline?: string;
-    country?: string;
-    city?: string;
-    status: string;
-    created_at?: string;
 }
 
 export function PrmAdminBusinessProfileList({
@@ -30,7 +16,7 @@ export function PrmAdminBusinessProfileList({
     locale,
 }: PrmAdminBusinessProfileListProps): ReactNode {
     const router = useRouter();
-    const [profiles, setProfiles] = useState<PrmBusinessProfileItem[]>([]);
+    const [profiles, setProfiles] = useState<PrmBusinessProfileData[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [search, setSearch] = useState<string>("");
     const [statusFilter, setStatusFilter] = useState<string>("");
@@ -40,36 +26,27 @@ export function PrmAdminBusinessProfileList({
         try {
             setLoading(true);
             setError(null);
-            
-            const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
-            const response = await axios.get(`${apiBase}/admin/business-profiles`, {
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                    Accept: "application/json",
-                },
-                params: {
-                    search: search || undefined,
-                    status: statusFilter || undefined,
-                },
+
+            const activeToken = token || (typeof window !== "undefined" ? window.localStorage.getItem("prm_admin_token") || "" : "");
+
+            const data = await prmGetAdminBusinessProfiles(activeToken, {
+                search: search || undefined,
+                status: (statusFilter as PrmBusinessProfileStatus) || undefined,
             });
 
-            if (response.data && response.data.data) {
-                setProfiles(response.data.data);
-            } else if (Array.isArray(response.data)) {
-                setProfiles(response.data);
+            if (data && Array.isArray(data.data)) {
+                setProfiles(data.data);
+            } else if (Array.isArray(data)) {
+                setProfiles(data);
             } else {
                 setProfiles([]);
             }
         } catch (err: unknown) {
-            if (axios.isAxiosError(err) && err.response?.status === 401) {
-                router.push(`/${locale}/admin/login`);
-                return;
-            }
             setError("خطا در دریافت اطلاعات نمایه‌های تجاری");
         } finally {
             setLoading(false);
         }
-    }, [token, search, statusFilter, locale, router]);
+    }, [token, search, statusFilter]);
 
     useEffect(() => {
         fetchProfiles();
@@ -115,8 +92,8 @@ export function PrmAdminBusinessProfileList({
                 <table className={styles["prm-profile-table"]}>
                     <thead>
                         <tr>
-                            <th>کاربر و عکس</th>
-                            <th>نام انگلیسی (پاسپورت)</th>
+                            <th>نام و نام خانوادگی</th>
+                            <th>نام انگلیسی</th>
                             <th>تیتر تجاری</th>
                             <th>کشور / شهر</th>
                             <th>وضعیت</th>
@@ -140,10 +117,10 @@ export function PrmAdminBusinessProfileList({
                         ) : (
                             profiles.map((profile) => (
                                 <tr key={profile.id}>
-                                    <td>{profile.user?.name || "---"}</td>
-                                    <td>{profile.passport_name || "---"}</td>
+                                    <td>{`${profile.first_name_fa || ""} ${profile.last_name_fa || ""}`.trim() || "---"}</td>
+                                    <td>{`${profile.first_name_en || ""} ${profile.last_name_en || ""}`.trim() || "---"}</td>
                                     <td>{profile.headline || "---"}</td>
-                                    <td>{`${profile.country || ""} / ${profile.city || ""}`}</td>
+                                    <td>{`${profile.country?.name_fa || ""} / ${profile.city?.name_fa || ""}`}</td>
                                     <td>
                                         <span className={`${styles["prm-profile-badge"]} ${styles[`prm-status-${profile.status}`]}`}>
                                             {profile.status}

@@ -14,16 +14,12 @@ export default async function PrmAdminBusinessProfilesPage({
 }: PrmAdminBusinessProfilesPageProps): Promise<ReactNode> {
     const { locale } = await params;
     const cookieStore = await cookies();
-    
-    const token = 
-        cookieStore.get("prm_admin_token")?.value || 
-        cookieStore.get("admin_token")?.value || 
-        cookieStore.get("token")?.value || 
-        "";
 
-    if (!token) {
-        redirect(`/${locale}/admin/login`);
-    }
+    const token =
+        cookieStore.get("prm_admin_token")?.value ||
+        cookieStore.get("admin_token")?.value ||
+        cookieStore.get("token")?.value ||
+        "";
 
     return <PrmAdminBusinessProfileList token={token} locale={locale} />;
 }
